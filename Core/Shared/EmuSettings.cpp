@@ -172,10 +172,10 @@ void EmuSettings::Serialize(Serializer& s)
 
 uint32_t EmuSettings::GetVersion()
 {
-	//Version 0.0.1
+	//Version 0.0.2
 	uint16_t major = 0;
 	uint8_t minor = 0;
-	uint8_t revision = 1;
+	uint8_t revision = 2;
 	return (major << 16) | (minor << 8) | revision;
 }
 

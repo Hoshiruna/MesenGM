@@ -43,7 +43,7 @@ namespace Mesen.ViewModels
 			UpdateInfo? updateInfo = null;
 			try {
 				using(var client = new HttpClient()) {
-					string updateData = await client.GetStringAsync("https://github.com/Hoshiruna/MesenGM/releases/latest/download/latestversion.json");
+					string updateData = await client.GetStringAsync("https://raw.githubusercontent.com/Hoshiruna/MesenGMAutoUpdate/refs/heads/main/latestversion.json");
 					updateInfo = (UpdateInfo?)JsonSerializer.Deserialize(updateData, typeof(UpdateInfo), MesenSerializerContext.Default);
 
 					if(
