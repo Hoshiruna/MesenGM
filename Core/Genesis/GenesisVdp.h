@@ -7,6 +7,7 @@
 
 class Emulator;
 class GenesisConsole;
+enum class CpuType : uint8_t;
 
 struct GenesisVdpDebugState
 {
@@ -107,24 +108,14 @@ public:
 	void Power();
 	void Reset();
 
-	//Run the VDP for one scanline. The caller (GenesisConsole::RunFrame via
-	//GenesisMemoryManager) is responsible for calling this 262/313 times per
-	//frame. Internally, this advances the hcounter through the entire line,
-	//performs slot work (FIFO, DMA, prefetch, VRAM access), and renders
-	//pixels into the render buffer if the line is in the visible region.
-	void RunScanline();
+	void BeginScanline(uint64_t masterClock);
+	void AdvanceScanline(uint64_t masterClock);
+	void EndScanline();
 
 	//M68K/Z80 bus interface — register reads/writes at 0xC00000-0xC0001F.
-	uint16_t Read(uint32_t address);
-	void Write(uint32_t address, uint16_t data, uint64_t masterClock);
-
-	//Data port access (separate for the memory manager which may split 16-bit
-	//access into two 8-bit calls).
-	uint16_t ReadDataPort();
-	void WriteDataPort(uint16_t data);
-	uint16_t ReadControlPort();
-	void WriteControlPort(uint16_t data);
-	void DrainFifo(bool forceCram = false);
+	uint16_t Read(uint32_t address, CpuType cpuType);
+	void Write(uint32_t address, uint16_t data, CpuType cpuType);
+	bool HasBusDma() const { return _dma.active != 0; }
 
 	//Interrupt outputs — polled by the M68K interrupt controller.
 	bool GetVblankIrq() const;
@@ -137,29 +128,6 @@ public:
 	bool IsVblank() const { return _state.vblank; }
 	bool IsDisplayEnable() const { return _latch.displayEnable && !_state.vblank; }
 	bool IsRefreshing() const { return _vramRefreshing; }
-
-	//Bus throttling — during active display, VDP register accesses incur
-	//a penalty because the 68K must wait for an available external slot.
-	//The M68K cycle loop calls ConsumeBusPenalty() to account for this.
-	uint32_t ConsumeBusPenalty()
-	{
-		uint32_t p = _busPenalty;
-		_busPenalty = 0;
-		return p;
-	}
-
-	//Track M68K cycle position within the current scanline so that
-	//ReadControlPort can compute a virtual hblank state. In Mesen2's
-	//sequential model, the VDP processes a full scanline before the M68K
-	//runs, so _state.hblank is frozen at its end-of-scanline value (1).
-	//This makes the M68K always see hblank=1, breaking polling loops that
-	//expect hblank to toggle. By mapping M68K cycles to hcounter position,
-	//we can compute what hblank SHOULD be at the M68K's current time.
-	void SetM68kCyclePosition(uint32_t cycle, uint32_t total)
-	{
-		_m68kCycleInScanline = cycle;
-		_m68kCyclesPerScanline = total;
-	}
 
 	//Framebuffer access for GenesisConsole::GetPpuFrame.
 	uint32_t* GetScreenPixels() { return GetRenderBuffer() + GetTopBorder(_frameOverscan) * MaxWidth; }
@@ -262,19 +230,11 @@ private:
 	bool _cramBusActive = false;
 	uint16_t _cramBusData = 0;
 
-	//Bus throttling penalty accumulator
-	uint32_t _busPenalty = 0;
-
-	//M68K cycle position within the current scanline (set by console)
-	uint32_t _m68kCycleInScanline = 0;
-	uint32_t _m68kCyclesPerScanline = 0;
-
-	//FIFO drain cycle tracking — simulates VDP processing slots between
-	//M68K status register reads. The VDP drains ~18 bytes per scanline
-	//(one per slot). We accumulate M68K cycle credit and drain 1 byte
-	//per ~(_m68kCyclesPerScanline/18) cycles.
-	uint32_t _lastFifoDrainCycle = 0;
-	int32_t _fifoDrainCredit = 0;
+	//Progress within the line being rendered.
+	std::optional<uint64_t> _scanlineStartClock;
+	uint32_t _scanlineSlot = 0;
+	bool _scanlineIsTop = false;
+	bool _blockDisplayEnabled = false;
 
 	//--- Command/IO state ---
 	struct Command
@@ -315,7 +275,7 @@ private:
 
 	struct Latch
 	{
-		uint8_t interlace = 0;
+		uint8_t interlaceMode = 0;
 		uint8_t overscan = 0;
 		uint8_t displayWidth = 0;
 		uint8_t clockSelect = 0;
@@ -328,6 +288,7 @@ private:
 		uint32_t hcounter = 0;
 		uint32_t vcounter = 0;
 		uint8_t field = 0;
+		bool fieldTogglePending = false;
 		uint8_t hblank = 0;
 		uint8_t vblank = 0;
 		uint8_t rambusy = 0;
@@ -421,11 +382,7 @@ private:
 		uint8_t read = 0;
 		uint8_t enable = 0;
 		uint8_t preload = 0;
-		//Saved at DMA start — in ares, M68K is blocked during DMA so
-		//command.target/address/increment can't change. In Mesen2's
-		//sequential model, M68K runs before VDP and can modify these
-		//values between DMA setup and VDP execution. We save our own
-		//copy to prevent corruption.
+		//Destination and increment for the active DMA transfer.
 		uint8_t target = 0;
 		uint32_t address = 0;
 		uint16_t increment = 0;
@@ -648,19 +605,16 @@ private:
 
 	//--- Internal helpers ---
 	inline bool H40() const { return _latch.displayWidth == 1; }
-	inline bool H32() const { return _latch.displayWidth == 0; }
 	inline bool V28() const { return _io.overscan == 0; }
 	inline bool V30() const { return _io.overscan == 1; }
 
-	//Compute a virtual HV counter value from the M68K's cycle position
-	//within the current scanline. In Mesen2's sequential model, the VDP
-	//has already processed the full scanline, so _state.hcounter is frozen
-	//at its end-of-scanline value. This maps M68K cycles to an hcounter
-	//tick to derive the live HV counter the M68K would see if the VDP
-	//ran concurrently.
-	//H40: 210 ticks/scanline; ticks 0-0xB5 → hcounter=tick, ticks 0xB6-0xD1 → hcounter=tick+0x2E
-	//H32: 171 ticks/scanline; ticks 0-0x93 → hcounter=tick, ticks 0x94-0xAA → hcounter=tick+0x55
-	uint16_t ComputeVirtualHvCounter() const;
+	uint16_t ReadHvCounter() const;
+	uint16_t NextVCounter() const;
+	uint16_t ReadDataPort(CpuType cpuType);
+	void WriteDataPort(uint16_t data, CpuType cpuType);
+	uint16_t ReadControlPort();
+	void WriteControlPort(uint16_t data);
+	void UpdateInternalDmaDestination();
 
 	uint32_t FrameHeight() const { return (_region == ConsoleRegion::Pal) ? 313 : 262; }
 
@@ -677,11 +631,14 @@ private:
 
 	//Slot execution
 	void Slot();
+	void FinishBusTick();
+	void SynchronizePort(CpuType cpuType);
+	void WaitForPortSlot(CpuType cpuType);
 
-	//Main scanline rendering
-	void MainH32();
-	void MainH40();
-	template<bool H40, bool DrawPixels> void Blocks();
+	//Resumable scanline rendering
+	template<bool Wide> void AdvanceScanlineSlots(uint32_t elapsed);
+	template<bool Wide> void StepActiveSlot(uint32_t slot);
+	template<bool Wide> void StepBlankingSlot(uint32_t slot);
 
 	//Color conversion (CRAM 9-bit -> XRGB8888)
 	static uint32_t Color(uint16_t cramColor, uint8_t mode);

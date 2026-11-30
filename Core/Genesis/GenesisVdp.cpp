@@ -4,15 +4,54 @@
 #include "Genesis/GenesisM68K.h"
 #include "Genesis/GenesisConsole.h"
 #include "Genesis/GenesisPsg.h"
+#include "Genesis/GenesisZ80.h"
+#include "Shared/CpuType.h"
 #include "Shared/Emulator.h"
 #include "Shared/EmuSettings.h"
 #include "Utilities/Serializer.h"
 
 // Yamaha YM7101 VDP — native Mesen2 port.
 // Algorithm ported from ares/md/vdp/*.cpp, adapted to Mesen2's explicit
-// clock-advance model (no co-routine scheduler). Each RunScanline() call
-// processes one horizontal scanline worth of slots and renders pixels if
-// the line is in the visible region.
+// clock-advance model. The console advances each scanline to the CPU's
+// current time before the CPU observes or changes VDP state.
+
+namespace
+{
+	constexpr uint8_t H32VIncrement = 0x85;
+	constexpr uint8_t H40VIncrement = 0xA5;
+	constexpr uint32_t SlotsPerBlock = 8;
+
+	template<bool Wide>
+	struct ScanlineSlots
+	{
+		static constexpr uint32_t Active = (Wide ? 20 : 16) * SlotsPerBlock;
+		static constexpr uint32_t SpriteGap = Wide ? 25 : 19;
+		static constexpr uint32_t Hscroll = Wide ? 37 : 30;
+		static constexpr uint32_t Total = Active + Hscroll + 13;
+	};
+
+	//H40 normally uses four 4-clock EDCLK periods per slot. During sync,
+	//the clock follows a repeating pattern of fifteen 5s and two 4s.
+	constexpr auto H40SlotEndClocks = [] {
+		std::array<uint16_t, ScanlineSlots<true>::Total> ends {};
+		uint16_t clock = 0;
+		uint32_t edclkPhase = 0;
+		for(uint32_t slot = 0; slot < ends.size(); slot++) {
+			uint32_t hcounter = slot < 0xB6 ? slot : slot + (0xE4 - 0xB6);
+			if(hcounter >= 0xE6 && hcounter <= 0xF6) {
+				for(uint32_t period = 0; period < 4; period++) {
+					clock += edclkPhase < 15 ? 5 : 4;
+					edclkPhase = (edclkPhase + 1) % 17;
+				}
+			} else {
+				clock += 16;
+			}
+			ends[slot] = clock;
+		}
+		return ends;
+	}();
+	static_assert(H40SlotEndClocks.back() == GenesisMasterClocksPerScanline);
+}
 
 GenesisVdp::GenesisVdp(Emulator* emu, GenesisConsole* console)
 	: _emu(emu), _console(console)
@@ -33,11 +72,11 @@ void GenesisVdp::Power()
 	_vramRefreshing = false;
 	_cramBusActive = false;
 	_cramBusData = 0;
-	_busPenalty = 0;
 	_command = {};
 	_io = {};
 	_latch = {};
 	_state = {};
+	_scanlineStartClock.reset();
 	_irq = {};
 	_testAddress = 0;
 	_frameCount = 0;
@@ -61,9 +100,9 @@ void GenesisVdp::Reset()
 	_io = {};
 	_latch = {};
 	_state = {};
+	_scanlineStartClock.reset();
 	_irq = {};
 	_testAddress = 0;
-	_busPenalty = 0;
 	_frameOverscan = false;
 	InvalidateDebugSnapshot();
 	_fifo.Power();
@@ -103,8 +142,10 @@ void GenesisVdp::UpdateScreenParams()
 
 //--- Scanline execution ---
 
-void GenesisVdp::RunScanline()
+void GenesisVdp::BeginScanline(uint64_t masterClock)
 {
+	_scanlineStartClock = masterClock;
+	_scanlineSlot = 0;
 	_latch.displayWidth = _io.displayWidth;
 	_latch.clockSelect = _io.clockSelect;
 	_state.edclkPos = 0;
@@ -113,18 +154,58 @@ void GenesisVdp::RunScanline()
 	}
 
 	_debugInScanline = true;
-	if(H32()) {
-		MainH32();
-	} else {
-		MainH40();
+	_dac.pixels = GetLineBuffer();
+	_dac.active = _dac.pixels;
+	_state.hcounter = 0;
+	Vedge();
+	_sprite.Begin();
+	_scanlineIsTop = _state.vcounter == _state.topline;
+}
+
+void GenesisVdp::AdvanceScanline(uint64_t masterClock)
+{
+	if(!_scanlineStartClock || masterClock <= *_scanlineStartClock) {
+		return;
 	}
+	uint32_t elapsed = (uint32_t)std::min<uint64_t>(masterClock - *_scanlineStartClock, GenesisMasterClocksPerScanline);
+	if(H40()) {
+		AdvanceScanlineSlots<true>(elapsed);
+	} else {
+		AdvanceScanlineSlots<false>(elapsed);
+	}
+}
+
+template<bool Wide>
+void GenesisVdp::AdvanceScanlineSlots(uint32_t elapsed)
+{
+	using Timing = ScanlineSlots<Wide>;
+	while(_scanlineSlot < Timing::Total) {
+		uint32_t slotEndClock = (_scanlineSlot + 1) * (Wide ? 16 : 20);
+		if constexpr(Wide) {
+			if(_latch.clockSelect) {
+				slotEndClock = H40SlotEndClocks[_scanlineSlot];
+			}
+		}
+		if(slotEndClock > elapsed) {
+			break;
+		}
+		if(_scanlineSlot < Timing::Active) {
+			StepActiveSlot<Wide>(_scanlineSlot);
+		} else {
+			StepBlankingSlot<Wide>(_scanlineSlot - Timing::Active);
+		}
+		_scanlineSlot++;
+	}
+}
+
+void GenesisVdp::EndScanline()
+{
 	_debugInScanline = false;
+	_scanlineStartClock.reset();
 
 	if(_state.vcounter == _state.bottomline) {
-		_latch.interlace = _io.interlaceMode & 1;
 		_latch.overscan = _io.overscan;
 		_frameCount++;
-		_state.field ^= 1;
 		UpdateScreenParams();
 	}
 }
@@ -140,11 +221,9 @@ void GenesisVdp::Htick()
 	//pixel positions in Direct Color DMA.
 	_state.hcounter = (_state.hcounter + 1) & 0xFF;
 	if(H40()) {
-		if(_state.hcounter == 0x00) {
-			Vedge();
-		} else if(_state.hcounter == 0x05) {
+		if(_state.hcounter == 0x06) {
 			Hblank(0);
-		} else if(_state.hcounter == 0xA5) {
+		} else if(_state.hcounter == H40VIncrement) {
 			Vtick();
 		} else if(_state.hcounter == 0xB3) {
 			Hblank(1);
@@ -152,17 +231,19 @@ void GenesisVdp::Htick()
 			_state.hcounter = 0xE4;
 		}
 	} else {
-		if(_state.hcounter == 0x00) {
-			Vedge();
-		} else if(_state.hcounter == 0x05) {
+		if(_state.hcounter == 0x05) {
 			Hblank(0);
-		} else if(_state.hcounter == 0x85) {
+		} else if(_state.hcounter == H32VIncrement) {
 			Vtick();
 		} else if(_state.hcounter == 0x93) {
 			Hblank(1);
 		} else if(_state.hcounter == 0x94) {
 			_state.hcounter = 0xE9;
 		}
+	}
+	if(_state.hcounter == 1 && _state.fieldTogglePending) {
+		_state.field ^= 1;
+		_state.fieldTogglePending = false;
 	}
 	IrqPoll();
 	_emu->ProcessPpuCycle<CpuType::GenesisM68K>();
@@ -177,13 +258,13 @@ void GenesisVdp::Vtick()
 		_irq.hblank.pending = 1;
 		_irq.delay = H40() ? 3 : 2;
 	}
-	if(_state.vcounter == _state.bottomline) {
-		_state.vcounter = _state.topline;
-	} else {
-		_state.vcounter++;
-	}
-	_state.vcounter &= 0x1FF; //9-bit wrap (ares n9 behavior)
+	_state.vcounter = NextVCounter();
 	VblankCheck();
+}
+
+uint16_t GenesisVdp::NextVCounter() const
+{
+	return (_state.vcounter == _state.bottomline ? _state.topline : _state.vcounter + 1) & 0x1FF;
 }
 
 void GenesisVdp::Hblank(bool line)
@@ -195,6 +276,16 @@ void GenesisVdp::Vblank(bool line)
 {
 	uint8_t newTransitioned = _state.vblank ^ (line ? 1 : 0);
 	_irq.vblank.transitioned |= newTransitioned;
+	if(newTransitioned && line) {
+		//VBlank latches the mode. The first H=$01 afterward clocks ODD.
+		bool wasInterlaced = (_latch.interlaceMode & 1) != 0;
+		_latch.interlaceMode = _io.interlaceMode;
+		bool isInterlaced = (_latch.interlaceMode & 1) != 0;
+		if(!wasInterlaced || !isInterlaced) {
+			_state.field = 0;
+		}
+		_state.fieldTogglePending = isInterlaced;
+	}
 	if(_state.vblank > (line ? 1 : 0)) {
 		_state.topline = _state.vcounter;
 	}
@@ -203,6 +294,7 @@ void GenesisVdp::Vblank(bool line)
 
 void GenesisVdp::Vedge()
 {
+	_console->GetZ80()->SetIrq(_irq.vblank.transitioned && _state.vblank);
 	if(!_irq.vblank.transitioned) {
 		return;
 	}
@@ -272,6 +364,11 @@ void GenesisVdp::TickAndSlot()
 			_dac.Dot(*this, _state.hcounter * 2 + 2, _cramBusData);
 		}
 	}
+	FinishBusTick();
+}
+
+void GenesisVdp::FinishBusTick()
+{
 	if(_latch.displayEnable > _io.displayEnable || _fifo.empty()) {
 		_latch.displayEnable = _io.displayEnable;
 	}
@@ -367,7 +464,7 @@ void GenesisVdp::MarkFrameSubmitted()
 		_state.vcounter,
 		_state.hcounter,
 		uint32_t(base) * 2,
-		_io.interlaceMode,
+		_latch.interlaceMode,
 		_sprite.FrameObjectLimit(H40()),
 		0,
 	};
@@ -575,317 +672,212 @@ uint32_t* GenesisVdp::GetLineBuffer()
 	return GetRenderBuffer() + y * MaxWidth;
 }
 
-//--- Main scanline loops ---
+//--- Scanline slots ---
 
-void GenesisVdp::MainH32()
+template<bool Wide>
+void GenesisVdp::StepActiveSlot(uint32_t slot)
 {
-	uint32_t* lineBuf = GetLineBuffer();
-	_dac.pixels = lineBuf;
-	_dac.active = lineBuf ? lineBuf : nullptr;
-	_state.hcounter = 0;
-	Vedge(); //hcounter=0 is where Vedge fires in Htick()
-
-	_sprite.Begin();
-	if(lineBuf) {
-		Blocks<false, true>();
-	} else {
-		Blocks<false, false>();
-	}
-
-	TickAndSlot<false>();
-	Slot();
-	TickAndSlot<false>();
-	Slot();
-
-	_layers.VscrollFetch(*this);
-	_sprite.End();
-
-	for(auto c = 0; c < 4; c++) {
-		TickAndSlot<false>();
-		_sprite.PatternFetch(*this, c + 0);
-	}
-	for(auto c = 0; c < 13; c++) {
-		TickAndSlot<false>();
-		_sprite.PatternFetch(*this, c + 4);
-		_sprite.Scan(*this);
-	}
-	TickAndSlot<false>();
-	Slot();
-	_window.Begin();
-	for(auto c = 0; c < 9; c++) {
-		TickAndSlot<false>();
-		_sprite.PatternFetch(*this, c + 17);
-		_sprite.Scan(*this);
-	}
-	TickAndSlot<false>();
-	Slot();
-
-	_layerA.Begin();
-	_layerB.Begin();
-
-	TickAndSlot<false>();
-	_layers.HscrollFetch(*this);
-	TickAndSlot<false>();
-	_sprite.PatternFetch(*this, 26);
-	_sprite.Scan(*this);
-	TickAndSlot<false>();
-	_sprite.PatternFetch(*this, 27);
-	_sprite.Scan(*this);
-	TickAndSlot<false>();
-	_sprite.PatternFetch(*this, 28);
-	_sprite.Scan(*this);
-	TickAndSlot<false>();
-	_sprite.PatternFetch(*this, 29);
-	_sprite.Scan(*this);
-
-	_layers.VscrollFetchIndexed(*this, -1);
-	_layerA.AttributesFetch(*this);
-	_layerB.AttributesFetch(*this);
-	_window.AttributesFetch(*this, -1);
-
-	TickAndSlot<false>();
-	_layerA.MappingFetch(*this, -1);
-	if(!IsDisplayEnable()) {
-		TickAndRefresh<false>();
-	} else {
-		TickAndSlot<false>();
-		_sprite.PatternFetch(*this, 30);
-		_sprite.Scan(*this);
-	}
-	TickAndSlot<false>();
-	_layerA.PatternFetch(*this, 0);
-	_sprite.Scan(*this);
-	TickAndSlot<false>();
-	_layerA.PatternFetch(*this, 1);
-	_sprite.Scan(*this);
-	TickAndSlot<false>();
-	_layerB.MappingFetch(*this, -1);
-	TickAndSlot<false>();
-	_sprite.PatternFetch(*this, 31);
-	_sprite.Scan(*this);
-	TickAndSlot<false>();
-	_layerB.PatternFetch(*this, 0);
-	_sprite.Scan(*this);
-	TickAndSlot<false>();
-	_layerB.PatternFetch(*this, 1);
-	_sprite.Scan(*this);
-}
-
-void GenesisVdp::MainH40()
-{
-	uint32_t* lineBuf = GetLineBuffer();
-	_dac.pixels = lineBuf;
-	_dac.active = lineBuf ? lineBuf : nullptr;
-	_state.hcounter = 0;
-	Vedge(); //hcounter=0 is where Vedge fires in Htick()
-
-	_sprite.Begin();
-	if(lineBuf) {
-		Blocks<true, true>();
-	} else {
-		Blocks<true, false>();
-	}
-
-	TickAndSlot<true>();
-	Slot();
-	TickAndSlot<true>();
-	Slot();
-
-	_layers.VscrollFetch(*this);
-	_sprite.End();
-
-	for(auto c = 0; c < 4; c++) {
-		TickAndSlot<true>();
-		_sprite.PatternFetch(*this, c + 0);
-	}
-	for(auto c = 0; c < 19; c++) {
-		TickAndSlot<true>();
-		_sprite.PatternFetch(*this, c + 4);
-		_sprite.Scan(*this);
-	}
-	TickAndSlot<true>();
-	Slot();
-	for(auto c = 0; c < 11; c++) {
-		TickAndSlot<true>();
-		_sprite.PatternFetch(*this, c + 23);
-		_sprite.Scan(*this);
-	}
-
-	_layerA.Begin();
-	_layerB.Begin();
-	_window.Begin();
-
-	TickAndSlot<true>();
-	_layers.HscrollFetch(*this);
-	TickAndSlot<true>();
-	_sprite.PatternFetch(*this, 34);
-	_sprite.Scan(*this);
-	TickAndSlot<true>();
-	_sprite.PatternFetch(*this, 35);
-	_sprite.Scan(*this);
-	TickAndSlot<true>();
-	_sprite.PatternFetch(*this, 36);
-	_sprite.Scan(*this);
-	TickAndSlot<true>();
-	_sprite.PatternFetch(*this, 37);
-	_sprite.Scan(*this);
-
-	_layers.VscrollFetchIndexed(*this, -1);
-	_layerA.AttributesFetch(*this);
-	_layerB.AttributesFetch(*this);
-	_window.AttributesFetch(*this, -1);
-
-	TickAndSlot<true>();
-	_layerA.MappingFetch(*this, -1);
-	if(!IsDisplayEnable()) {
-		TickAndRefresh<true>();
-	} else {
-		TickAndSlot<true>();
-		_sprite.PatternFetch(*this, 38);
-		_sprite.Scan(*this);
-	}
-	TickAndSlot<true>();
-	_layerA.PatternFetch(*this, 0);
-	_sprite.Scan(*this);
-	TickAndSlot<true>();
-	_layerA.PatternFetch(*this, 1);
-	_sprite.Scan(*this);
-	TickAndSlot<true>();
-	_layerB.MappingFetch(*this, -1);
-	TickAndSlot<true>();
-	_sprite.PatternFetch(*this, 39);
-	_sprite.Scan(*this);
-	TickAndSlot<true>();
-	_layerB.PatternFetch(*this, 0);
-	_sprite.Scan(*this);
-	TickAndSlot<true>();
-	_layerB.PatternFetch(*this, 1);
-	_sprite.Scan(*this);
-}
-
-template<bool H40, bool DrawPixels>
-void GenesisVdp::Blocks()
-{
-	bool top = (_state.vcounter == _state.topline);
-	uint32_t blockCount = H40 ? 20 : 16;
-	for(uint32_t block = 0; block < blockCount; block++) {
-		_layers.VscrollFetchIndexed(*this, block);
-		_layerA.AttributesFetch(*this);
-		_layerB.AttributesFetch(*this);
-		_window.AttributesFetch(*this, block);
-
-		TickAndSlot<H40>();
-		_layerA.MappingFetch(*this, block);
-		if((block & 3) == 3) {
-			TickAndRefresh<H40>();
-		} else {
-			TickAndSlot<H40>();
-			Slot();
-		}
-
-		bool den = IsDisplayEnable();
-		TickAndSlot<H40>();
-		_layerA.PatternFetch(*this, block * 2 + 2);
-		TickAndSlot<H40>();
-		_layerA.PatternFetch(*this, block * 2 + 3);
-		TickAndSlot<H40>();
-		_layerB.MappingFetch(*this, block);
-		TickAndSlot<H40>();
-		_sprite.MappingFetch(*this, block);
-		TickAndSlot<H40>();
-		_layerB.PatternFetch(*this, block * 2 + 2);
-		TickAndSlot<H40>();
-		_layerB.PatternFetch(*this, block * 2 + 3);
-
-		if(DrawPixels) {
-			if(!den || top) {
-				for(uint32_t p = 0; p < 16; p++) {
-					_dac.Pixel<H40, false>(*this, block * 16 + p);
-				}
+	uint32_t block = slot / SlotsPerBlock;
+	switch(slot % SlotsPerBlock) {
+		case 0:
+			_layers.VscrollFetchIndexed(*this, block);
+			_layerA.AttributesFetch(*this);
+			_layerB.AttributesFetch(*this);
+			_window.AttributesFetch(*this, block);
+			TickAndSlot<Wide>();
+			_layerA.MappingFetch(*this, block);
+			break;
+		case 1:
+			if((block & 3) == 3) {
+				TickAndRefresh<Wide>();
 			} else {
-				for(uint32_t p = 0; p < 16; p++) {
-					_dac.Pixel<H40, true>(*this, block * 16 + p);
+				TickAndSlot<Wide>();
+				Slot();
+			}
+			_blockDisplayEnabled = IsDisplayEnable();
+			break;
+		case 2:
+			TickAndSlot<Wide>();
+			_layerA.PatternFetch(*this, block * 2 + 2);
+			break;
+		case 3:
+			TickAndSlot<Wide>();
+			_layerA.PatternFetch(*this, block * 2 + 3);
+			break;
+		case 4:
+			TickAndSlot<Wide>();
+			_layerB.MappingFetch(*this, block);
+			break;
+		case 5:
+			TickAndSlot<Wide>();
+			_sprite.MappingFetch(*this, block);
+			break;
+		case 6:
+			TickAndSlot<Wide>();
+			_layerB.PatternFetch(*this, block * 2 + 2);
+			break;
+		case 7:
+			TickAndSlot<Wide>();
+			_layerB.PatternFetch(*this, block * 2 + 3);
+			if(_dac.pixels) {
+				bool drawLayers = _blockDisplayEnabled && !_scanlineIsTop;
+				uint32_t x = block * 16;
+				for(uint32_t pixel = 0; pixel < 16; pixel++) {
+					if(drawLayers) {
+						_dac.Pixel<Wide, true>(*this, x + pixel);
+					} else {
+						_dac.Pixel<Wide, false>(*this, x + pixel);
+					}
 				}
 			}
+			break;
+	}
+}
+
+template<bool Wide>
+void GenesisVdp::StepBlankingSlot(uint32_t slot)
+{
+	using Timing = ScanlineSlots<Wide>;
+	constexpr uint32_t LastSpritePattern = Wide ? 39 : 31;
+
+	if(slot < 2) {
+		TickAndSlot<Wide>();
+		Slot();
+		if(slot == 1) {
+			_layers.VscrollFetch(*this);
+			_sprite.End();
 		}
+		return;
+	}
+
+	if(slot < Timing::Hscroll) {
+		TickAndSlot<Wide>();
+		//Sprite fetches span an external slot. H32 also has an external
+		//slot immediately before the horizontal scroll fetch.
+		if(slot == Timing::SpriteGap || (!Wide && slot + 1 == Timing::Hscroll)) {
+			Slot();
+		} else {
+			uint32_t firstPatternSlot = slot < Timing::SpriteGap ? 2 : 3;
+			_sprite.PatternFetch(*this, slot - firstPatternSlot);
+			if(slot >= 6) {
+				_sprite.Scan(*this);
+			}
+		}
+
+		if constexpr(!Wide) {
+			if(slot == Timing::SpriteGap) {
+				_window.Begin();
+			}
+		}
+		if(slot + 1 == Timing::Hscroll) {
+			_layerA.Begin();
+			_layerB.Begin();
+			if constexpr(Wide) {
+				_window.Begin();
+			}
+		}
+		return;
+	}
+
+	uint32_t offset = slot - Timing::Hscroll;
+	if(offset == 6 && !IsDisplayEnable()) {
+		TickAndRefresh<Wide>();
+		return;
+	}
+
+	TickAndSlot<Wide>();
+	switch(offset) {
+		case 0: _layers.HscrollFetch(*this); break;
+		case 1:
+		case 2:
+		case 3:
+		case 4:
+			_sprite.PatternFetch(*this, LastSpritePattern - 6 + offset);
+			_sprite.Scan(*this);
+			if(offset == 4) {
+				_layers.VscrollFetchIndexed(*this, -1);
+				_layerA.AttributesFetch(*this);
+				_layerB.AttributesFetch(*this);
+				_window.AttributesFetch(*this, -1);
+			}
+			break;
+		case 5: _layerA.MappingFetch(*this, -1); break;
+		case 6:
+		case 10:
+			_sprite.PatternFetch(*this, offset == 6 ? LastSpritePattern - 1 : LastSpritePattern);
+			_sprite.Scan(*this);
+			break;
+		case 7:
+		case 8:
+			_layerA.PatternFetch(*this, offset - 7);
+			_sprite.Scan(*this);
+			break;
+		case 9: _layerB.MappingFetch(*this, -1); break;
+		case 11:
+		case 12:
+			_layerB.PatternFetch(*this, offset - 11);
+			_sprite.Scan(*this);
+			break;
 	}
 }
 
 //--- Bus interface ---
 
-uint16_t GenesisVdp::ComputeVirtualHvCounter() const
+uint16_t GenesisVdp::ReadHvCounter() const
 {
-	uint16_t vc = _state.vcounter;
-	if(_io.interlaceMode & 1) {
-		if(_io.interlaceMode & 2) {
-			vc <<= 1;
+	uint16_t vcounter = _state.vcounter;
+	if(_latch.interlaceMode & 1) {
+		if(_latch.interlaceMode & 2) {
+			vcounter <<= 1;
 		}
-		vc = (vc & ~1) | ((_state.vcounter >> 8) & 1);
+		// Double-density mode feeds the shifted counter's bit 8 back into bit 0.
+		vcounter = (vcounter & ~1) | ((vcounter >> 8) & 1);
 	}
-
-	//If no M68K cycle position info, fall back to frozen hcounter.
-	if(_m68kCyclesPerScanline == 0) {
-		return (vc << 8) | (_state.hcounter & 0xFF);
-	}
-
-	uint32_t totalTicks = H40() ? 210 : 171;
-	uint32_t virtualTick = (uint64_t)_m68kCycleInScanline * totalTicks / _m68kCyclesPerScanline;
-
-	uint8_t hc;
-	if(H40()) {
-		if(virtualTick <= 0xB5) {
-			hc = virtualTick & 0xFF;
-		} else {
-			hc = (virtualTick + 0x2E) & 0xFF;
-		}
-	} else {
-		if(virtualTick <= 0x93) {
-			hc = virtualTick & 0xFF;
-		} else {
-			hc = (virtualTick + 0x55) & 0xFF;
-		}
-	}
-
-	return (vc << 8) | hc;
+	return (vcounter << 8) | _state.hcounter;
 }
 
-uint16_t GenesisVdp::Read(uint32_t address)
+void GenesisVdp::SynchronizePort(CpuType cpuType)
 {
-	uint32_t decode = address & 0x1E; //bits 1-4
+	uint64_t masterClock = _console->GetCpuMasterClock(cpuType);
+	if(cpuType == CpuType::GenesisM68K) {
+		_console->RunZ80Until(masterClock);
+	}
+	_console->RunVdpUntil(masterClock);
+	while(HasBusDma()) {
+		WaitForPortSlot(cpuType);
+	}
+}
 
-	//Bus throttling: during active display, 68K must wait for an external
-	//slot to access VDP registers. Add penalty for all non-PSG addresses.
-	if(!_state.vblank && _latch.displayEnable && decode != 0x10 && decode != 0x12 && decode != 0x14 && decode != 0x16) {
-		_busPenalty += 16;
+void GenesisVdp::WaitForPortSlot(CpuType cpuType)
+{
+	if(_console->WaitForVdpPort(cpuType)) {
+		return;
 	}
 
-	//Update FIFO drain cycle tracking for non-control-port reads so that
-	//cycles spent on data port / HV counter reads don't accumulate as
-	//FIFO drain credit. ReadControlPort handles its own cycle tracking.
-	if(decode != 0x04 && decode != 0x06) {
-		_lastFifoDrainCycle = _m68kCycleInScanline;
-	}
+	//An instruction can still be waiting on a port when the frame ends.
+	//Service the bus without advancing the raster into the next frame.
+	_dma.Run(*this);
+	FinishBusTick();
+	Slot();
+}
 
-	switch(decode) {
+uint16_t GenesisVdp::Read(uint32_t address, CpuType cpuType)
+{
+	SynchronizePort(cpuType);
+	switch(address & 0x1E) {
 		case 0x00:
-		case 0x02: return ReadDataPort(); //0xC00000-0xC00003
+		case 0x02: return ReadDataPort(cpuType);
 		case 0x04:
-		case 0x06: return ReadControlPort(); //0xC00004-0xC00007
+		case 0x06: return ReadControlPort();
 		case 0x08:
 		case 0x0A:
 		case 0x0C:
-		case 0x0E: { //0xC00008-0xC0000F
-			if(_io.counterLatch) {
-				return _state.counterLatchValue;
-			}
-			return ComputeVirtualHvCounter();
-		}
-		default: break;
+		case 0x0E: return _io.counterLatch ? _state.counterLatchValue : ReadHvCounter();
+		default: return 0xFFFF;
 	}
-	return 0xFFFF;
 }
 
-void GenesisVdp::Write(uint32_t address, uint16_t data, uint64_t masterClock)
+void GenesisVdp::Write(uint32_t address, uint16_t data, CpuType cpuType)
 {
 	//Genesis VDP address decode (mirrored every 32 bytes within 0xC00000-0xDFFFFF):
 	//  0xC00000-0xC00003: Data port
@@ -896,23 +888,15 @@ void GenesisVdp::Write(uint32_t address, uint16_t data, uint64_t masterClock)
 	//  0xC0001C-0xC0001F: Test data
 	uint32_t decode = address & 0x1E; //bits 1-4 (bit 0 = byte select, ignored)
 
-	//Bus throttling: during active display, 68K must wait for an external
-	//slot to access VDP registers. Add penalty for all non-PSG addresses.
-	if(!_state.vblank && _latch.displayEnable && decode != 0x10 && decode != 0x12 && decode != 0x14 && decode != 0x16) {
-		_busPenalty += 16;
-	}
-
-	//The data port accounts for elapsed cycles before updating this marker.
-	if(decode != 0x00 && decode != 0x02) {
-		_lastFifoDrainCycle = _m68kCycleInScanline;
-	}
+	SynchronizePort(cpuType);
 
 	switch(decode) {
 		case 0x00:
-		case 0x02: WriteDataPort(data); break; //0xC00000-0xC00003
+		case 0x02: WriteDataPort(data, cpuType); break; //0xC00000-0xC00003
 		case 0x04:
 		case 0x06:
 			WriteControlPort(data);
+			UpdateInternalDmaDestination();
 			break; //0xC00004-0xC00007
 		//0x08-0x0E: HV counter (read-only, ignore writes)
 		case 0x10:
@@ -921,7 +905,7 @@ void GenesisVdp::Write(uint32_t address, uint16_t data, uint64_t masterClock)
 		case 0x16: {
 			//PSG: ares forwards to psg.write(data.byte(0)) for word writes.
 			//Only the low byte of the word is used.
-			_console->GetPsg()->Write(data & 0xFF, masterClock);
+			_console->GetPsg()->Write(data & 0xFF, _console->GetCpuMasterClock(cpuType));
 			break;
 		}
 		case 0x18:
@@ -950,223 +934,48 @@ void GenesisVdp::Write(uint32_t address, uint16_t data, uint64_t masterClock)
 	}
 }
 
-uint16_t GenesisVdp::ReadDataPort()
+uint16_t GenesisVdp::ReadDataPort(CpuType cpuType)
 {
 	_command.latch = 0;
 	_command.ready = 0;
-	//When reading CRAM/VSRAM, force-complete any pending CRAM/VSRAM DMA.
-	//DrainFifo normally skips CRAM DMA to preserve Direct Color DMA entries
-	//for scanline processing. But when the M68K reads CRAM/VSRAM, the DMA
-	//must complete first so the read returns the DMA-written data.
-	//Note: read targets are 8 (CRAM) and 4 (VSRAM), but DMA write targets
-	//are 3 (CRAM) and 5 (VSRAM). Check _dma.target for the DMA write target.
-	if(_command.pending && (_dma.target == 3 || _dma.target == 5)) {
-		DrainFifo(true);
-	}
-	//Clear latency on all FIFO entries to allow processing during the prefetch
-	//loop below. In ares's co-routine model, the M68K's readDataPort() yields
-	//via cpu.wait(1), letting the VDP tick latency down and process entries
-	//before the prefetch reads. In Mesen2's sequential model, latency is only
-	//decremented during RunScanline, so without this, FIFO entries would block
-	//in FIFO::Run() with latency>0, leaving VSRAM/CRAM/VRAM reads stale and
-	//fifo.slots[0].data holding unprocessed entry data instead of the correct
-	//stale value from previously-processed entries.
-	for(auto& s : _fifo.slots) {
-		if(!s.empty()) {
-			s.latency = 0;
-		}
-	}
 	while(!_prefetch.full()) {
-		Slot();
+		WaitForPortSlot(cpuType);
 	}
+	uint16_t data = _prefetch.slot.data;
 	_command.address = (_command.address + _command.increment) & 0x1FFFF;
+	UpdateInternalDmaDestination();
 	_command.ready = 0;
 	_prefetch.Read(_command.target, _command.address);
-	return _prefetch.slot.data;
+	return data;
 }
 
-void GenesisVdp::WriteDataPort(uint16_t data)
+void GenesisVdp::WriteDataPort(uint16_t data, CpuType cpuType)
 {
 	_command.latch = 0;
 	_command.ready = 1;
-
-	//The VDP runs the whole scanline before the M68K. Give the pending DMA
-	//fill time to process older FIFO entries before queuing the new write.
-	if(_command.pending && _dma.mode == 2 && _m68kCyclesPerScanline > 0) {
-		//Clear latency and preload so FIFO entries can be processed
-		for(auto& s : _fifo.slots) {
-			if(!s.empty()) {
-				s.latency = 0;
-			}
-		}
-		if(_dma.active && _dma.preload > 0) {
-			_dma.preload = 0;
-		}
-
-		//Accumulate cycle credit for elapsed M68K cycles
-		int32_t cycleDiff = (int32_t)_m68kCycleInScanline - (int32_t)_lastFifoDrainCycle;
-		if(cycleDiff < 0) {
-			_fifoDrainCredit = 0;
-		} else {
-			_fifoDrainCredit += cycleDiff;
-		}
-		//Process slots: each slot is ~(_m68kCyclesPerScanline/18) cycles.
-		//Slot order matches ares: if rambusy, clear it (slot consumed);
-		//else if FIFO has data, run 1 byte (sets rambusy); else if DMA Fill
-		//can run, call Fill (sets rambusy). This rambusy alternation makes
-		//DMA Fill run every OTHER slot (1 fill per ~54 M68K cycles).
-		uint32_t cyclesPerSlot = _m68kCyclesPerScanline / 18;
-		if(cyclesPerSlot == 0) {
-			cyclesPerSlot = 1;
-		}
-		int safety = 0;
-		while(_fifoDrainCredit >= (int32_t)cyclesPerSlot && safety < 0x40000) {
-			if(_state.rambusy) {
-				_state.rambusy = 0;
-				_fifoDrainCredit -= cyclesPerSlot;
-				safety++;
-				continue;
-			}
-			if(!_fifo.empty()) {
-				if(_fifo.Run(*this)) {
-					_state.rambusy = 1;
-					_fifoDrainCredit -= cyclesPerSlot;
-					safety++;
-					continue;
-				}
-				break;
-			}
-			if(_command.pending && !_dma.wait) {
-				_dma.Fill(*this);
-				_fifoDrainCredit -= cyclesPerSlot;
-				safety++;
-				continue;
-			}
-			break;
-		}
-		_state.rambusy = 0;
-
-		//Sync command.address with DMA address so the new FIFO entry is
-		//created at the current DMA Fill position. In ares, DMA Fill uses
-		//vdp.command.address directly, so this sync is implicit. In Mesen2,
-		//_dma.address is saved at DMA trigger time and incremented by Fill,
-		//while _command.address was only incremented by the seed write.
-		//Only sync when _dma.wait == 0 (DMA Fill has started). When wait == 1
-		//(seed not yet processed), the M68K may have modified _command.address
-		//via partial CP writes between DMA trigger and seed write — syncing
-		//would overwrite those modifications with the stale trigger address.
-		//(TestDMAFillControlPortWrites sub-test 6: partial CP write changes
-		//address from 0x8002 to 0x8008, but sync would revert it to 0x8002.)
-		if(_command.pending && !_dma.wait) {
-			_command.address = _dma.address;
-		}
-	}
-	_lastFifoDrainCycle = _m68kCycleInScanline;
-
-	//Save command address/target before any FIFO operation, because DMA
-	//execution modifies _command.address and potentially _command.target.
 	uint8_t target = _command.target;
 	uint32_t address = _command.address;
-	//On real hardware (ares fifo.cpp write()), when the FIFO is full and
-	//the 68K writes to the data port, the VDP holds the 68K bus while it
-	//processes slots until exactly 1 FIFO entry completes (Advance called),
-	//freeing 1 slot. The 68K write then fills that slot, so the FIFO
-	//remains full. We must drain only 1 entry, not all — draining all
-	//makes the FIFO appear empty in the status register, which is wrong.
-	if(_fifo.full()) {
-		_busPenalty += 16;
-		//Clear latency on all entries (they've had time to expire)
-		for(auto& s : _fifo.slots) {
-			if(!s.empty()) {
-				s.latency = 0;
-			}
-		}
-		//Clear DMA preload to allow FIFO drain (same as DrainFifo)
-		if(_dma.active && _dma.preload > 0) {
-			_dma.preload = 0;
-		}
-		//Drain exactly 1 entry: call Run() until Advance() fires and
-		//shifts the FIFO, freeing slot 3. For VRAM mode 0, this takes
-		//2 Run() calls (lower byte, then upper byte + Advance).
-		//For CRAM/VSRAM, 1 call suffices.
-		int safety = 0;
-		while(_fifo.full() && safety < 16) {
-			if(!_fifo.Run(*this)) {
-				break;
-			}
-			safety++;
-		}
-		_state.rambusy = 0;
+	while(_fifo.full()) {
+		WaitForPortSlot(cpuType);
 	}
 	_fifo.Write(target, address, data, { DebugWriteSource::CpuDataPort });
 	_command.address = (_command.address + _command.increment) & 0x1FFFF;
+	UpdateInternalDmaDestination();
+}
+
+void GenesisVdp::UpdateInternalDmaDestination()
+{
+	//Fill and copy share the command registers with the CPU while running.
+	if(_command.pending && _dma.mode >= 2 && !_dma.wait) {
+		_dma.target = _command.target;
+		_dma.address = _command.address;
+		_dma.increment = _command.increment;
+	}
 }
 
 uint16_t GenesisVdp::ReadControlPort()
 {
 	_command.latch = 0;
-	//In ares, the VDP runs concurrently with the M68K, processing slots
-	//that drain FIFO entries. In our sequential model, the FIFO is frozen
-	//during M68K execution. We simulate VDP progress by draining FIFO
-	//bytes proportional to M68K cycles elapsed since the last VDP access.
-	//The VDP processes ~18 slots per scanline (one byte per slot), so
-	//1 byte drains per ~(_m68kCyclesPerScanline/18) M68K cycles.
-	for(auto& s : _fifo.slots) {
-		if(!s.empty()) {
-			s.latency = 0;
-		}
-	}
-	//Decrement DMA preload to simulate time passing (ares main.cpp line 70)
-	if(_dma.active && _dma.preload > 0) {
-		_dma.preload--;
-	}
-	//Update display enable latch before building status register.
-	if(_latch.displayEnable > _io.displayEnable || _fifo.empty()) {
-		_latch.displayEnable = _io.displayEnable;
-	}
-	//Cycle-based FIFO drain: accumulate M68K cycle credit and drain bytes
-	//proportional to elapsed time. This prevents the FIFO from draining
-	//too fast (1 byte per status read) which breaks FIFO wait state tests.
-	if(_m68kCyclesPerScanline > 0) {
-		int32_t cycleDiff = (int32_t)_m68kCycleInScanline - (int32_t)_lastFifoDrainCycle;
-		if(cycleDiff < 0) {
-			//New scanline — reset credit (VDP already processed this scanline's slots)
-			_fifoDrainCredit = 0;
-		} else {
-			_fifoDrainCredit += cycleDiff;
-		}
-		_lastFifoDrainCycle = _m68kCycleInScanline;
-		uint32_t cyclesPerByte = _m68kCyclesPerScanline / 18;
-		if(cyclesPerByte > 0) {
-			while(_fifoDrainCredit >= (int32_t)cyclesPerByte && !_fifo.empty()) {
-				if(!_fifo.Run(*this)) {
-					_fifoDrainCredit = 0;
-					break;
-				}
-				_fifoDrainCredit -= cyclesPerByte;
-				_state.rambusy = 0;
-			}
-		}
-	} else {
-		if(_fifo.Run(*this)) {
-			_state.rambusy = 0;
-		}
-	}
-	//Advance DMA Fill even when FIFO is empty (ongoing Fill iterations).
-	//After Advance() sets _dma.wait=0, subsequent Fill calls must proceed
-	//on each status register read until DMA length reaches 0.
-	if(_command.pending && !_dma.wait && _dma.mode == 2 && _fifo.empty() && !_state.rambusy) {
-		_dma.Fill(*this);
-		_state.rambusy = 0;
-	}
-	//Advance DMA Copy during status reads. Copy writes directly to VRAM
-	//(not through FIFO), so without this it only progresses during
-	//RunScanline's TickAndSlot calls. Processing one Copy step per status
-	//read ensures the DMA completes within the test's wait window.
-	if(_command.pending && !_dma.wait && _dma.mode == 3 && !_state.rambusy) {
-		_dma.Copy(*this);
-		_state.rambusy = 0;
-	}
 	uint16_t result = 0;
 	result |= (_region == ConsoleRegion::Pal) ? 1 : 0;
 	//Bit 1 = DMA pending (ares: command.pending). This is the "DMA busy"
@@ -1176,23 +985,9 @@ uint16_t GenesisVdp::ReadControlPort()
 	//and not part of the status register. The bug caused the Direct Color
 	//DMA test ROM's wait-for-DMA loop to exit prematurely.
 	result |= (_command.pending & 1) << 1;
-	//Compute virtual hblank from M68K cycle position within the scanline.
-	//In Mesen2's sequential model, the VDP has already processed the full
-	//scanline, so _state.hblank is frozen at its end-of-scanline value (1).
-	//We map the M68K cycle position to an hcounter tick to derive the
-	//correct hblank state the M68K would see if VDP ran concurrently.
-	//H40: 210 ticks/scanline; hblank clears at tick 5, sets at tick 179.
-	//H32: 171 ticks/scanline; hblank clears at tick 5, sets at tick 147.
-	uint8_t virtualHblank = _state.hblank;
-	if(_m68kCyclesPerScanline > 0) {
-		uint32_t totalTicks = H40() ? 210 : 171;
-		uint32_t hblankSetTick = H40() ? 179 : 147;
-		uint32_t virtualTick = (uint64_t)_m68kCycleInScanline * totalTicks / _m68kCyclesPerScanline;
-		virtualHblank = (virtualTick < 5 || virtualTick >= hblankSetTick) ? 1 : 0;
-	}
-	result |= (virtualHblank & 1) << 2;
+	result |= (_state.hblank & 1) << 2;
 	result |= ((_state.vblank || !IsDisplayEnable()) ? 1 : 0) << 3;
-	result |= ((_io.interlaceMode & 1) && _state.field) ? (1 << 4) : 0;
+	result |= ((_latch.interlaceMode & 1) && _state.field) ? (1 << 4) : 0;
 	result |= (_sprite.collision & 1) << 5;
 	result |= (_sprite.overflow & 1) << 6;
 	result |= (_irq.vblank.pending & 1) << 7;
@@ -1221,15 +1016,6 @@ uint16_t GenesisVdp::ReadControlPort()
 
 void GenesisVdp::WriteControlPort(uint16_t data)
 {
-	//If a DMA is still pending (e.g., CRAM DMA was skipped by DrainFifo
-	//to preserve Direct Color DMA entries), complete it now before the
-	//new command modifies _command state. In ares, the DMA runs
-	//concurrently and completes before the M68K writes a new command.
-	//Use forceCram=true to ensure CRAM DMA completes.
-	if(_command.pending) {
-		DrainFifo(true);
-	}
-
 	if(_command.latch) {
 		_command.latch = 0;
 		_command.address = (_command.address & 0x3FFF) | ((data & 7) << 14);
@@ -1237,11 +1023,7 @@ void GenesisVdp::WriteControlPort(uint16_t data)
 		_command.ready = ((data >> 6) & 1) | (_command.target & 1);
 		uint8_t prevPending = _command.pending;
 		_command.pending |= ((data >> 7) & 1) & _dma.enable;
-		//When DMA is newly triggered, save target/address/increment.
-		//In ares, M68K is blocked during DMA so command.target/address
-		//can't change. In Mesen2's sequential model, M68K runs before
-		//VDP and can modify these values between DMA setup and VDP
-		//execution, corrupting the DMA destination.
+		//Keep the active DMA destination separate from the CPU command.
 		if(_command.pending && !prevPending) {
 			_dma.target = _command.target;
 			_dma.address = _command.address;
@@ -1263,19 +1045,6 @@ void GenesisVdp::WriteControlPort(uint16_t data)
 			_dma.wait = 0;
 		}
 		_dma.Synchronize(*this);
-		//In ares, M68K and VDP run as co-routines: after M68K writes the control
-		//port, it yields and the VDP gets time to process DMA. In our sequential
-		//model, we must call DrainFifo here to give the VDP time to start the DMA.
-		//Without this, DMA mode 0/1 (memory-to-VDP) never executes because
-		//WriteControlPort is the only place that triggers it (via pending=1).
-		//Only force-complete DMA Load (mode 0/1) here. DMA Fill (mode 2) and
-		//Copy (mode 3) must remain pending so the DMA busy flag (bit 1) is set
-		//in subsequent status reads — VDPFIFOTesting expects bit 1=1 immediately
-		//after a Copy/Fill trigger. Mode 2 Fill is advanced by ReadControlPort's
-		//Fill handler; mode 3 Copy is processed during RunScanline's TickAndSlot.
-		if(_dma.mode <= 1) {
-			DrainFifo();
-		}
 		return;
 	}
 
@@ -1297,7 +1066,7 @@ void GenesisVdp::WriteControlPort(uint16_t data)
 		case 0x00:
 			_io.displayOverlayEnable = data & 1;
 			if(!_io.counterLatch && (data & 2)) {
-				_state.counterLatchValue = ComputeVirtualHvCounter();
+				_state.counterLatchValue = ReadHvCounter();
 			}
 			_io.counterLatch = (data >> 1) & 1;
 			_io.videoMode4 = (data >> 2) & 1;
@@ -1477,140 +1246,6 @@ void GenesisVdp::RecordHscrollWrite(uint32_t address, uint16_t previousWord, Deb
 
 //--- FIFO ---
 
-//Drain all FIFO entries and run DMA to completion.
-//Called before M68K reads/writes VDP to simulate the interleaved
-//execution model where VDP processes FIFO entries and DMA while M68K is running.
-//In ares, M68K and VDP run as co-routines: when M68K yields, VDP runs
-//slots that drain FIFO and advance DMA. In our sequential model, we must
-//do this eagerly before each VDP access.
-void GenesisVdp::DrainFifo(bool forceCram)
-{
-	//Track whether DMA was pending at entry — used to sync command
-	//address after DMA completion.
-	bool dmaWasPending = _command.pending;
-
-	//Clear latency on all FIFO entries (they've had time to expire)
-	for(auto& s : _fifo.slots) {
-		if(!s.empty()) {
-			s.latency = 0;
-		}
-	}
-	//Clear DMA preload — DrainFifo simulates enough VDP slots for
-	//all pending operations to complete. The preload counter blocks
-	//FIFO::Run(), so we must clear it to allow FIFO drain and DMA
-	//Load to proceed.
-	if(_dma.active && _dma.preload > 0) {
-		_dma.preload = 0;
-	}
-
-	//Run FIFO drain + DMA in a loop until both are idle.
-	//This simulates multiple VDP slots running between M68K accesses.
-	int safety = 0;
-	while(safety < 0x40000) {
-		bool progress = false;
-
-		//Clear latency on all FIFO entries before each Run call.
-		//DMA::Load adds entries with latency=2 (from FIFO::Write),
-		//which blocks FIFO::Run. Since DrainFifo simulates enough
-		//time for all operations to complete, latency is irrelevant.
-		for(auto& s : _fifo.slots) {
-			if(!s.empty()) {
-				s.latency = 0;
-			}
-		}
-
-		//Drain one FIFO entry.
-		//Skip CRAM-targeted entries (target==3) unless forceCram is set.
-		//CRAM entries need scanline processing for Direct Color DMA —
-		//each CRAM[0] write must be processed one-at-a-time during
-		//TickAndSlot's dac.dot() calls. DrainFifo processing them all
-		//at once would leave only the last value in _cramBusData.
-		bool skipFifo = false;
-		if(!_fifo.slots[0].empty() && _fifo.slots[0].target == 3 && !forceCram) {
-			skipFifo = true;
-		}
-		if(!skipFifo && _fifo.Run(*this)) {
-			progress = true;
-			_state.rambusy = 0; //Simulate slot completing
-			continue; //FIFO had data, drain more first
-		}
-
-		//If DMA is pending, try to advance it
-		if(_command.pending && !_dma.wait) {
-			//For mode 0/1 (bus->VDP), need to fetch + load
-			if(_dma.mode <= 1) {
-				_dma.Synchronize(*this);
-				if(_dma.active) {
-					//Skip DMA Load for CRAM target (target==3) unless forceCram.
-					//CRAM DMA Load entries must remain in FIFO for scanline
-					//processing — Direct Color DMA mechanism relies on each
-					//CRAM[0] write being processed one-at-a-time during
-					//TickAndSlot's dac.dot() calls. If DrainFifo processes
-					//them all upfront, only the last value survives in
-					//_cramBusData and the bitmap is not displayed.
-					//CRAM/VSRAM reads via ReadDataPort use forceCram=true.
-					if(_dma.target == 3 && !forceCram) {
-						//Don't advance CRAM DMA here — let it flow through FIFO
-					} else {
-						//Fetch DMA source data if needed
-						if(!_dma.read) {
-							auto address = ((_dma.mode & 1) << 23) | (_dma.source << 1);
-							_dma.data = DmaRead(address);
-							_dma.read = 1;
-						}
-						//Run DMA Load (writes to FIFO)
-						if(!_fifo.full() && _dma.read) {
-							_dma.Load(*this);
-							progress = true;
-							_state.rambusy = 0;
-							continue;
-						}
-					}
-				}
-			}
-			//For mode 2 (fill), writes directly to VRAM/CRAM/VSRAM
-			else if(_dma.mode == 2) {
-				if(_fifo.empty() && !_state.rambusy) {
-					_dma.Fill(*this);
-					progress = true;
-					_state.rambusy = 0; //Simulate slot completing
-					continue;
-				}
-			}
-			//For mode 3 (copy), reads VRAM then writes VRAM
-			else if(_dma.mode == 3) {
-				if(!_state.rambusy) {
-					_dma.Copy(*this);
-					progress = true;
-					_state.rambusy = 0; //Simulate slot completing
-					continue;
-				}
-			}
-		}
-
-		if(!progress) {
-			break;
-		}
-		safety++;
-	}
-
-	//If DMA completed during this drain, sync command address with DMA address.
-	//In ares, DMA uses vdp.command.address directly, so after DMA completes,
-	//command.address reflects the final DMA address. In Mesen2, DMA uses a
-	//separate _dma.address (saved at DMA trigger time to prevent M68K from
-	//corrupting it during sequential execution), so we must sync back to
-	//_command.address for subsequent data port writes to go to the correct
-	//address. This is required for TestDMATransferBusLock where M68K issues
-	//interleaved long-word writes (low word to control port triggers DMA,
-	//high word to data port must go to the post-DMA address).
-	if(dmaWasPending && !_command.pending) {
-		_command.address = _dma.address;
-	}
-
-	//Clear rambusy since all pending operations are done
-	_state.rambusy = 0;
-}
-
 void GenesisVdp::FIFO::Tick()
 {
 	for(auto& s : slots) {
@@ -1630,23 +1265,8 @@ void GenesisVdp::FIFO::Advance(GenesisVdp& vdp)
 		} else {
 			vdp._dma.data = slots[1].data;
 		}
-		//Sync DMA state from command state.
-		//In ares, DMA::Fill uses vdp.command.target/address/increment
-		//directly (no saved copies). In Mesen2, we save copies at DMA
-		//trigger time to prevent M68K corruption in the sequential model,
-		//but this breaks cases where the M68K intentionally modifies
-		//registers between DMA trigger and seed write.
-		//
-		//TestDMAFillControlPortWrites sub-tests 3-6 exploit this:
-		//- Sub-test 3: register write $8F02 sets target=2 (invalid, because
-		//  writeControlPort modifies target before the register write path).
-		//  The fill runs without writing (switch falls through), but length
-		//  still decrements. This matches hardware behavior.
-		//- Sub-tests 4/5/6: register write $8F02 sets increment=2. The fill
-		//  must use the new increment value.
-		//
-		//Syncing here (when the seed FIFO entry is processed by Advance)
-		//ensures the DMA fill sees the current command state, matching ares.
+		//Latch the current destination when the seed reaches VRAM.
+		//Control-port writes can change it after DMA is armed.
 		vdp._dma.address = vdp._command.address;
 		vdp._dma.target = vdp._command.target;
 		vdp._dma.increment = vdp._command.increment;
@@ -1890,9 +1510,6 @@ void GenesisVdp::DMA::Load(GenesisVdp& vdp)
 		vdp._command.pending = 0;
 		wait = 1;
 		preload = 0;
-		//Sync command address with final DMA address. DrainFifo does
-		//this for non-CRAM DMA, but CRAM DMA now completes naturally
-		//in RunScanline (not via DrainFifo), so we must sync here.
 		vdp._command.address = address;
 		Synchronize(vdp);
 	}
@@ -1922,6 +1539,7 @@ void GenesisVdp::DMA::Fill(GenesisVdp& vdp)
 	vdp._state.rambusy = 1;
 	source = (source & 0x3F0000) | ((source + 1) & 0xFFFF);
 	address = (address + increment) & 0x1FFFF;
+	vdp._command.address = address;
 	if(--length == 0) {
 		vdp._command.pending = 0;
 		wait = 1;
@@ -1943,6 +1561,7 @@ void GenesisVdp::DMA::Copy(GenesisVdp& vdp)
 	vdp._state.rambusy = 1;
 	source = (source & 0x3F0000) | ((source + 1) & 0xFFFF);
 	address = (address + increment) & 0x1FFFF;
+	vdp._command.address = address;
 	if(--length == 0) {
 		vdp._command.pending = 0;
 		wait = 1;
@@ -2107,7 +1726,7 @@ void GenesisVdp::Layer::MappingFetch(GenesisVdp& vdp, int32_t mappingIndex)
 		return;
 	}
 
-	bool interlace = vdp._io.interlaceMode == 3;
+	bool interlace = vdp._latch.interlaceMode == 3;
 	auto x = mappingIndex * 16;
 	auto y = (int32_t)vdp._state.vcounter;
 	if(interlace) {
@@ -2264,7 +1883,7 @@ void GenesisVdp::Sprite::MappingFetch(GenesisVdp& vdp, uint32_t)
 		return;
 	}
 
-	bool interlace = vdp._io.interlaceMode == 3;
+	bool interlace = vdp._latch.interlaceMode == 3;
 	//ares: y = 129 + (i9)vcounter()  — 9-bit signed (bit 8 is sign bit)
 	int32_t vc = vdp._state.vcounter;
 	if(vc & 0x100) {
@@ -2330,7 +1949,7 @@ void GenesisVdp::Sprite::PatternFetch(GenesisVdp& vdp, uint32_t)
 		mappings[patternIndex].valid = 0;
 	}
 
-	bool interlace = vdp._io.interlaceMode == 3;
+	bool interlace = vdp._latch.interlaceMode == 3;
 
 	if(patternIndex < 21 && mappings[patternIndex].valid) {
 		auto& object = mappings[patternIndex];
@@ -2397,7 +2016,7 @@ void GenesisVdp::Sprite::Scan(GenesisVdp& vdp)
 		visibleStop = 1;
 	}
 
-	bool interlace = vdp._io.interlaceMode == 3;
+	bool interlace = vdp._latch.interlaceMode == 3;
 	//ares: y = 129 + (i9)vcounter()  — 9-bit signed (bit 8 is sign bit)
 	int32_t vc = vdp._state.vcounter;
 	if(vc & 0x100) {
@@ -2725,7 +2344,12 @@ void GenesisVdp::Serialize(Serializer& s)
 	SV(_io.vsync);
 	SV(_io.clockSelect);
 
-	SV(_latch.interlace);
+	if(!s.IsSaving() && s.GetFormat() != SerializeFormat::Map) {
+		//Older states exposed the register value directly.
+		_latch.interlaceMode = _io.interlaceMode;
+		_state.fieldTogglePending = false;
+	}
+	SV(_latch.interlaceMode);
 	SV(_latch.overscan);
 	SV(_latch.displayWidth);
 	SV(_latch.clockSelect);
@@ -2735,12 +2359,16 @@ void GenesisVdp::Serialize(Serializer& s)
 	SV(_state.hcounter);
 	SV(_state.vcounter);
 	SV(_state.field);
+	SV(_state.fieldTogglePending);
 	SV(_state.hblank);
 	SV(_state.vblank);
 	SV(_state.rambusy);
 	SV(_state.edclkPos);
 	SV(_state.topline);
 	SV(_state.bottomline);
+	if(!s.IsSaving() && s.GetFormat() != SerializeFormat::Map) {
+		_scanlineStartClock.reset();
+	}
 
 	SV(_irq.external.enable);
 	SV(_irq.external.pending);
@@ -2889,10 +2517,6 @@ template void GenesisVdp::TickAndSlot<true>();
 template void GenesisVdp::TickAndSlot<false>();
 template void GenesisVdp::TickAndRefresh<true>();
 template void GenesisVdp::TickAndRefresh<false>();
-template void GenesisVdp::Blocks<true, true>();
-template void GenesisVdp::Blocks<true, false>();
-template void GenesisVdp::Blocks<false, true>();
-template void GenesisVdp::Blocks<false, false>();
 template void GenesisVdp::DAC::Pixel<true, true>(GenesisVdp&, uint32_t);
 template void GenesisVdp::DAC::Pixel<true, false>(GenesisVdp&, uint32_t);
 template void GenesisVdp::DAC::Pixel<false, true>(GenesisVdp&, uint32_t);

@@ -48,14 +48,8 @@ private:
 
 	//Recognized EEPROM boards use the cartridge save window for SDA and SCL.
 	GenesisEeprom::Type _eepromType = GenesisEeprom::Type::None;
+	GenesisEepromBoard _eepromBoard = GenesisEepromBoard::Sega;
 	GenesisEeprom _eeprom;
-	//SDA/SCL bit positions within the 16-bit M68K word at _sramStart.
-	//rsda: bit position of SDA on reads. wsda/wscl: bit positions of
-	//SDA/SCL on writes. The upper nibble (>>3) selects the byte (0=low,
-	//1=high).
-	uint8_t _eepromRsda = 0;
-	uint8_t _eepromWsda = 0;
-	uint8_t _eepromWscl = 1;
 
 	RomFormat _romFormat = RomFormat::Genesis;
 	ConsoleRegion _region = ConsoleRegion::Ntsc;
@@ -69,11 +63,15 @@ private:
 	uint64_t _masterClock = 0;
 	uint64_t _m68kClock = 0;
 	uint64_t _z80Clock = 0;
+	uint64_t _frameEndClock = 0;
+	uint64_t _scanlineEndClock = 0;
+	uint32_t _m68kBusWaitCycles = 0;
+	bool _z80WaitingForDma = false;
 
 	void UpdateRegion();
 	void ParseRomHeader(vector<uint8_t>& romData);
 	void InitCart(vector<uint8_t>& romData);
-	void RunScanlineCpus(uint64_t scanlineStart);
+	void RunFrameCpus();
 	void RunZ80Instruction();
 
 public:
@@ -104,6 +102,9 @@ public:
 	uint64_t GetMasterClock() override;
 	uint32_t GetMasterClockRate() override;
 	uint64_t GetCpuMasterClock(CpuType cpuType) const;
+	void RunVdpUntil(uint64_t masterClock);
+	bool WaitForVdpPort(CpuType cpuType);
+	void WaitForZ80MainBus();
 	void RunZ80Until(uint64_t masterClock);
 
 	AudioTrackInfo GetAudioTrackInfo() override { return {}; }

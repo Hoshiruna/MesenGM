@@ -26,10 +26,11 @@ public:
 	uint32_t GetInstructionCycles() const { return _cycleAccum; }
 
 	//Bus interface callbacks - set by GenesisMemoryManager.
-	//idle/wait: consume master-clock cycles.
+	//idle/wait: consume 68000 clock cycles.
 	//read/write: upper=UDS, lower=LDS (1 = selected); address is word-aligned.
 	std::function<void(uint32_t)> BusIdle;
 	std::function<void(uint32_t)> BusWait;
+	std::function<uint32_t()> InterruptAcknowledgeCycles = [] { return 14; };
 	std::function<uint16_t(uint8_t upper, uint8_t lower, uint32_t address)> BusRead;
 	std::function<void(uint8_t upper, uint8_t lower, uint32_t address, uint16_t data)> BusWrite;
 	std::function<bool()> BusLockable = [] { return true; };

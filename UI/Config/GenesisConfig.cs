@@ -21,6 +21,7 @@ public partial class GenesisConfig : BaseConfig<GenesisConfig>
 
 	[ObservableProperty][MinMax(0, 100)] public partial UInt32 PsgVolume { get; set; } = 100;
 	[ObservableProperty][MinMax(0, 100)] public partial UInt32 Ym2612Volume { get; set; } = 100;
+	[ObservableProperty] public partial bool Ym2612StatusPort0Only { get; set; } = false;
 
 	[ObservableProperty] public partial OverscanConfig NtscOverscan { get; set; } = new();
 	[ObservableProperty] public partial OverscanConfig PalOverscan { get; set; } = new();
@@ -38,6 +39,7 @@ public partial class GenesisConfig : BaseConfig<GenesisConfig>
 			DisableSprites = DisableSprites,
 			DisableBackground = DisableBackground,
 			RemoveSpriteLimit = RemoveSpriteLimit,
+			Ym2612StatusPort0Only = Ym2612StatusPort0Only,
 
 			PsgVolume = PsgVolume,
 			Ym2612Volume = Ym2612Volume,
@@ -75,6 +77,7 @@ public struct InteropGenesisConfig
 	[MarshalAs(UnmanagedType.I1)] public bool DisableSprites;
 	[MarshalAs(UnmanagedType.I1)] public bool DisableBackground;
 	[MarshalAs(UnmanagedType.I1)] public bool RemoveSpriteLimit;
+	[MarshalAs(UnmanagedType.I1)] public bool Ym2612StatusPort0Only;
 
 	public UInt32 PsgVolume;
 	public UInt32 Ym2612Volume;

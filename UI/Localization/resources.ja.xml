@@ -31,6 +31,7 @@
 			<Control ID="lblRegion">地域:</Control>
 			<Control ID="grpVolume">音量</Control>
 			<Control ID="lblYm2612Volume">YM2612（FM）</Control>
+			<Control ID="chkYm2612StatusPort0Only">ポート 0 の読み出し時のみ YM2612 のステータスを更新する</Control>
 			<Control ID="lblPsgVolume">PSG</Control>
 			<Control ID="lblDeveloperSettings">開発者向け設定</Control>
 			<Control ID="lblRamPowerOnState">電源投入時の RAM の状態:</Control>

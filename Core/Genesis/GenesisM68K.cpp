@@ -99,7 +99,8 @@ void GenesisM68K::Exception(uint32_t exception, uint32_t vector, uint32_t priori
 
 	//external interrupt handling
 	if(exception == ExInterrupt) {
-		BusIdle(14 + 4); //autovector cycles (approximated for Megadrive)
+		BusWait(InterruptAcknowledgeCycles());
+		BusIdle(4);
 		_r.i = priority;
 	}
 

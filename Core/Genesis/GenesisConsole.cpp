@@ -99,10 +99,8 @@ LoadRomResult GenesisConsole::LoadRom(VirtualFile& romFile)
 	_z80->SetEmulator(_emu);
 	_memoryManager = unique_ptr<GenesisMemoryManager>(new GenesisMemoryManager());
 
-	//The Acclaim 16M board ignores the byte write strobes.
-	bool acclaim16M = _eepromType == GenesisEeprom::Type::X24C02;
 	_memoryManager->Init(
-		_emu, this, _m68k.get(), _z80.get(), _vdp.get(), _psg.get(), _ym2612.get(), _controlManager.get(), _romData.data(), (uint32_t)_romData.size(), _sram, _sramSize, _sramStart, _sramWritable, _sramOddByte, _banked, _romBank, (bool)_eeprom, &_eeprom, _eepromRsda, _eepromWsda, _eepromWscl, acclaim16M);
+		_emu, this, _m68k.get(), _z80.get(), _vdp.get(), _psg.get(), _ym2612.get(), _controlManager.get(), _romData.data(), (uint32_t)_romData.size(), _sram, _sramSize, _sramStart, _sramWritable, _sramOddByte, _banked, _romBank, _eeprom ? &_eeprom : nullptr, _eepromBoard);
 
 	//Wire M68K pointer to VDP
 	_vdp->SetM68K(_m68k.get());
@@ -135,7 +133,28 @@ void GenesisConsole::ParseRomHeader(vector<uint8_t>& romData)
 	} else if(productCode == "T-081326") {
 		//NBA Jam (USA/Europe) uses Acclaim 16M, with SDA output on D1.
 		_eepromType = GenesisEeprom::Type::X24C02;
-		_eepromRsda = 1;
+		_eepromBoard = GenesisEepromBoard::Acclaim16M;
+	} else {
+		struct EepromCart
+		{
+			const char* ProductCode;
+			GenesisEeprom::Type Type;
+		};
+		//Acclaim boards 670125 and 670127 share a mapper across these chip sizes.
+		static constexpr EepromCart acclaim32M[] = {
+			{ "T-081276", GenesisEeprom::Type::M24C02 }, //NFL Quarterback Club
+			{ "T-81406", GenesisEeprom::Type::M24C04 }, //NBA Jam Tournament Edition
+			{ "T-081586", GenesisEeprom::Type::M24C16 }, //NFL Quarterback Club '96
+			{ "T-81476", GenesisEeprom::Type::M24C65 }, //Frank Thomas Big Hurt Baseball
+			{ "T-81576", GenesisEeprom::Type::M24C65 }, //College Slam
+		};
+		for(const auto& cart : acclaim32M) {
+			if(productCode == cart.ProductCode) {
+				_eepromType = cart.Type;
+				_eepromBoard = GenesisEepromBoard::Acclaim32M;
+				break;
+			}
+		}
 	}
 
 	//SRAM info from ROM header at offset $1B0-$1BF.
@@ -239,9 +258,8 @@ void GenesisConsole::InitCart(vector<uint8_t>& romData)
 	}
 
 	if(_eepromType != GenesisEeprom::Type::None) {
-		//Both supported boards map the serial lines across the upper 2 MiB of the cartridge window.
 		_sramStart = 0x200000;
-		_sramSize = 0x200000;
+		_sramSize = _eepromBoard == GenesisEepromBoard::Acclaim32M ? 0x100000 : 0x200000;
 		_eeprom.load(_eepromType);
 		_eeprom.power();
 		//No parallel SRAM on EEPROM carts
@@ -302,6 +320,10 @@ void GenesisConsole::Reset()
 	_masterClock = 0;
 	_m68kClock = 0;
 	_z80Clock = 0;
+	_frameEndClock = 0;
+	_scanlineEndClock = 0;
+	_m68kBusWaitCycles = 0;
+	_z80WaitingForDma = false;
 	_psg->Reset();
 	_ym2612->Reset();
 	_controlManager->ResetControllerHandshakes();
@@ -327,56 +349,17 @@ void GenesisConsole::RunFrame()
 	_emu->ProcessEvent(EventType::StartFrame, CpuType::GenesisM68K);
 	_emu->ProcessEvent(EventType::StartFrame, CpuType::GenesisZ80);
 
-	//Genesis frame timing:
-	//NTSC: 262 scanlines per frame, ~59.92 fps
-	//PAL:  313 scanlines per frame, ~49.70 fps
+	//Run both CPUs and the VDP on the same frame timeline. Audio ports
+	//synchronize their own chips on access.
 	uint32_t scanlinesPerFrame = (_genesisRegion == GenesisRegion::Pal) ? 313 : 262;
-	constexpr uint32_t masterClocksPerScanline = 3420;
+	_frameEndClock = _masterClock + (uint64_t)scanlinesPerFrame * GenesisMasterClocksPerScanline;
+	_scanlineEndClock = _masterClock + GenesisMasterClocksPerScanline;
+	_vdp->BeginScanline(_masterClock);
 
-	//In real hardware, Z80 INT is connected to VDP VBlank and is
-	//level-sensitive. However, the ares reference uses a timing hack
-	//(apu.setINT(0) in the HBlank handler) that clears Z80 INT shortly
-	//after VBlank sets it, ensuring only one interrupt per frame.
-	//Without this, the Z80 would take multiple interrupts per VBlank
-	//period (IsVblank() stays true for ~30 scanlines), because after
-	//the SMPS interrupt handler does EI, INT is still asserted and
-	//another interrupt is taken immediately.
-	//Match ares behavior by asserting Z80 IRQ only on the rising edge
-	//of VBlank (0→1 transition), for exactly one scanline.
-	bool prevVblank = false;
-
-	for(uint32_t line = 0; line < scanlinesPerFrame; line++) {
-		uint64_t scanlineStart = _masterClock;
-		_masterClock += masterClocksPerScanline;
-
-		//Run VDP for one scanline (renders pixels, generates Hblank/Vblank)
-		_vdp->RunScanline();
-
-		//Assert Z80 IRQ only on the rising edge of VBlank (one scanline).
-		//This matches the ares timing hack where apu.setINT(0) is called
-		//in the HBlank handler, clearing INT shortly after VBlank sets it.
-		if(_z80) {
-			bool vblank = _vdp->IsVblank();
-			bool irqEdge = vblank && !prevVblank;
-			_z80->SetIrq(irqEdge);
-
-			prevVblank = vblank;
-		}
-
-		RunScanlineCpus(scanlineStart);
-
-		_psg->Run(_masterClock);
-		_ym2612->Run(_masterClock);
-
-		//NOTE: YM2612 Timer IRQ is NOT connected to Z80 NMI.
-		//The ares reference implementation never calls apu.setNMI() — the
-		//YM2612 timer IRQ pin is simply not wired to the Z80 in the Genesis.
-		//Games that need timer-driven audio use one of:
-		//  1. Polling the YM2612 status register (e.g. Batman & Robin)
-		//  2. VDP VBlank IRQ → Z80 IRQ (level-sensitive, via apu.setINT)
-		//Connecting YM2612 timer edges to Z80 NMI causes spurious NMIs that
-		//corrupt the stack of drivers that don't have an NMI handler at 0x0066.
-	}
+	RunFrameCpus();
+	RunVdpUntil(_frameEndClock);
+	_psg->Run(_masterClock);
+	_ym2612->Run(_masterClock);
 
 	_psg->PlayQueuedAudio(*_ym2612);
 
@@ -401,36 +384,102 @@ void GenesisConsole::RunFrame()
 	_emu->ProcessEndOfFrame();
 }
 
-void GenesisConsole::RunScanlineCpus(uint64_t scanlineStart)
+void GenesisConsole::RunVdpUntil(uint64_t masterClock)
 {
-	uint32_t m68kCyclesPerScanline = (uint32_t)((_masterClock - scanlineStart) / GenesisM68kClockDivider);
-	//Carry each CPU's instruction overrun into the next scanline.
-	while(_m68kClock < _masterClock || _z80Clock < _masterClock) {
+	uint64_t target = std::min(masterClock, _frameEndClock);
+	while(_masterClock < target) {
+		_masterClock = std::min(target, _scanlineEndClock);
+		_vdp->AdvanceScanline(_masterClock);
+		if(_masterClock == _scanlineEndClock) {
+			_vdp->EndScanline();
+			if(_masterClock < _frameEndClock) {
+				_vdp->BeginScanline(_masterClock);
+				_scanlineEndClock += GenesisMasterClocksPerScanline;
+			}
+		}
+	}
+}
+
+bool GenesisConsole::WaitForVdpPort(CpuType cpuType)
+{
+	if(GetCpuMasterClock(cpuType) >= _frameEndClock) {
+		return false;
+	}
+	if(cpuType == CpuType::GenesisZ80) {
+		_z80->AddCycles(1);
+	} else {
+		_m68k->AddCycles(1);
+	}
+	RunVdpUntil(GetCpuMasterClock(cpuType));
+	return true;
+}
+
+void GenesisConsole::WaitForZ80MainBus()
+{
+	//Approximate the measured MD1 bus handover with whole CPU cycles.
+	//https://plutiedev.com/mirror/kabuto-hardware-notes#the-bus-system
+	constexpr uint32_t Z80WaitCycles = 3;
+	constexpr uint32_t M68kWaitCycles = 11;
+	if(_vdp->HasBusDma()) {
+		uint64_t accessClock = GetCpuMasterClock(CpuType::GenesisZ80);
+		RunVdpUntil(accessClock);
+		while(_vdp->HasBusDma() && WaitForVdpPort(CpuType::GenesisZ80)) {
+			//The VDP advances to the next Z80 clock edge on each wait.
+		}
+		//The 68000 was also stopped while this callback advanced the VDP.
+		//Keep its clock on its original divider phase.
+		if(_masterClock > _m68kClock) {
+			uint64_t cycles = (_masterClock - _m68kClock + GenesisM68kClockDivider - 1) / GenesisM68kClockDivider;
+			_m68kClock += cycles * GenesisM68kClockDivider;
+			_m68kBusWaitCycles -= (uint32_t)std::min<uint64_t>(_m68kBusWaitCycles, cycles);
+		}
+		//Instructions are atomic. Carry a wait past the frame boundary
+		//before the interpreter can start the following instruction.
+		_z80WaitingForDma = _vdp->HasBusDma();
+	}
+	_z80->AddCycles(Z80WaitCycles);
+	//A Z80 access can occur while a 68000 instruction is in progress.
+	//Queue the stall for the next instruction boundary.
+	_m68kBusWaitCycles += M68kWaitCycles;
+}
+
+void GenesisConsole::RunFrameCpus()
+{
+	while(_m68kClock < _frameEndClock || _z80Clock < _frameEndClock) {
 		if(_z80Clock <= _m68kClock) {
 			RunZ80Instruction();
 			continue;
 		}
 
-		uint32_t m68kCycle = (uint32_t)((_m68kClock - scanlineStart) / GenesisM68kClockDivider);
-		_vdp->SetM68kCyclePosition(m68kCycle, m68kCyclesPerScanline);
-		uint32_t cycles = std::max(1u, _m68k->ExecuteInstruction());
-		cycles += _vdp->ConsumeBusPenalty();
-		_m68kClock += (uint64_t)cycles * GenesisM68kClockDivider;
-		if(_m68k->IsStopped()) {
-			//The VDP can next wake the 68000 when it starts another scanline.
-			_m68kClock = std::max(_m68kClock, _masterClock);
+		RunVdpUntil(_m68kClock);
+		//The Z80 wait and an active DMA can hold the 68000 in the same cycle.
+		uint32_t cycles = 1;
+		if(_m68kBusWaitCycles > 0) {
+			_m68kBusWaitCycles--;
+		} else if(!_vdp->HasBusDma()) {
+			cycles = std::max(1u, _m68k->ExecuteInstruction());
 		}
+		_m68kClock += (uint64_t)cycles * GenesisM68kClockDivider;
 	}
 }
 
 void GenesisConsole::RunZ80Instruction()
 {
+	RunVdpUntil(_z80Clock);
+	if(_z80WaitingForDma) {
+		if(_vdp->HasBusDma()) {
+			_z80Clock += GenesisZ80ClockDivider;
+			return;
+		}
+		_z80WaitingForDma = false;
+	}
 	uint32_t cycles = std::max(1u, _z80->ExecuteInstruction());
 	_z80Clock += (uint64_t)cycles * GenesisZ80ClockDivider;
 }
 
 void GenesisConsole::RunZ80Until(uint64_t masterClock)
 {
+	masterClock = std::min(masterClock, _frameEndClock);
 	while(_z80Clock < masterClock) {
 		RunZ80Instruction();
 	}
@@ -698,9 +747,13 @@ void GenesisConsole::Serialize(Serializer& s)
 		if(!s.IsSaving()) {
 			_m68kClock = _masterClock;
 			_z80Clock = _masterClock;
+			_m68kBusWaitCycles = 0;
+			_z80WaitingForDma = false;
 		}
 		SV(_m68kClock);
 		SV(_z80Clock);
+		SV(_m68kBusWaitCycles);
+		SV(_z80WaitingForDma);
 		if(!s.IsSaving()) {
 			//RunFrame starts a new scanline after loading a state saved mid-line.
 			_m68kClock = std::max(_m68kClock, _masterClock);
@@ -721,10 +774,5 @@ void GenesisConsole::Serialize(Serializer& s)
 		SV(_eeprom);
 	} else if(_eeprom && !s.IsSaving()) {
 		_eeprom.power();
-	}
-	if(_eeprom && s.IsSaving()) {
-		SV(_eepromRsda);
-		SV(_eepromWsda);
-		SV(_eepromWscl);
 	}
 }

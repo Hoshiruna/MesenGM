@@ -850,6 +850,7 @@ struct GenesisConfig
 	bool DisableSprites = false;
 	bool DisableBackground = false;
 	bool RemoveSpriteLimit = false;
+	bool Ym2612StatusPort0Only = false;
 
 	uint32_t PsgVolume = 100;
 	uint32_t Ym2612Volume = 100;

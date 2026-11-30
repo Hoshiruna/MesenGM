@@ -699,6 +699,7 @@
 			<Control ID="lblRegion">Region:</Control>
 			<Control ID="grpVolume">Volume</Control>
 			<Control ID="lblYm2612Volume">YM2612 (FM)</Control>
+			<Control ID="chkYm2612StatusPort0Only">Refresh YM2612 status only on port 0 reads</Control>
 			<Control ID="lblPsgVolume">PSG</Control>
 			<Control ID="lblDeveloperSettings">Developer Settings</Control>
 			<Control ID="lblRamPowerOnState">RAM power-on state:</Control>
