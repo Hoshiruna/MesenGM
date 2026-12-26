@@ -17,6 +17,13 @@ enum class GenesisRegion
 	Pal, //PAL Mega Drive, master clock 53203424 Hz, ~49.70 fps
 };
 
+enum class GenesisEepromBoard : uint8_t
+{
+	Sega,
+	Acclaim16M,
+	Acclaim32M,
+};
+
 // Master clock rates (same crystal as SMS, since Genesis VDP is SMS-compatible).
 // NTSC: 53693175 Hz, PAL: 53203424 Hz.
 // M68K clock = master / 7, Z80 clock = master / 15, VDP pixel = master / 10 (H40) or / 8 (H32).
@@ -24,6 +31,7 @@ inline constexpr uint32_t GenesisMasterClockNtsc = 53693175;
 inline constexpr uint32_t GenesisMasterClockPal = 53203424;
 inline constexpr uint32_t GenesisM68kClockDivider = 7;
 inline constexpr uint32_t GenesisZ80ClockDivider = 15;
+inline constexpr uint32_t GenesisMasterClocksPerScanline = 3420;
 inline constexpr uint32_t GenesisAudioSampleRate = 96000;
 inline constexpr uint32_t GenesisAudioBufferSize = 4000;
 

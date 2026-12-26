@@ -52,6 +52,8 @@ void GenesisM68K::Power()
 	_r.ird = 0x4e71;
 	_r.stop = false;
 	_r.reset = false;
+	_r.halted = false;
+	_inInstruction = false;
 	BuildInstructionTable();
 
 	//Load reset vector: SSP from $000000, PC from $000004
@@ -66,9 +68,13 @@ void GenesisM68K::Power()
 	_r.pc = (uint32_t)v4 << 16 | (uint32_t)v6;
 	_r.sp = _r.a[7];
 
-	//Fill the prefetch pipeline with two prefetches (matching ares)
-	Prefetch();
-	Prefetch();
+	//A fault during reset halts the processor instead of stacking another exception.
+	try {
+		Prefetch();
+		Prefetch();
+	} catch(const AddressFault&) {
+		_r.halted = true;
+	}
 }
 
 bool GenesisM68K::Supervisor()
@@ -82,11 +88,19 @@ bool GenesisM68K::Supervisor()
 
 void GenesisM68K::Exception(uint32_t exception, uint32_t vector, uint32_t priority)
 {
+	// An illegal or privileged opcode that could not execute is not traced.
+	// TRAP, TRAPV, CHK and division by zero complete before the trace is taken.
+	if(exception == ExIllegal || exception == ExUnprivileged) {
+		_tracePending = false;
+	}
+	_inInstruction = false;
+	uint32_t pc = _r.pc - PrefetchOffset();
 	_r.stop = false;
 
-	//register setup (+6 cyc)
-	BusIdle(6);
-	uint32_t pc = _r.pc - 4;
+	//TRAPV spends the first four cycles prefetching before testing V.
+	if(exception != ExOverflow) {
+		BusIdle(exception == ExInterrupt ? 6 : 4);
+	}
 	uint32_t sr = ReadSR();
 	if(!_r.s) {
 		m68k_swap(_r.a[7], _r.sp);
@@ -99,29 +113,80 @@ void GenesisM68K::Exception(uint32_t exception, uint32_t vector, uint32_t priori
 
 	//external interrupt handling
 	if(exception == ExInterrupt) {
-		BusIdle(14 + 4); //autovector cycles (approximated for Megadrive)
+		BusWait(InterruptAcknowledgeCycles());
+		if(AcknowledgeInterrupt) {
+			AcknowledgeInterrupt();
+		}
+		BusIdle(4);
 		_r.i = priority;
 	}
 
-	//push pc high & sr (+8 cyc)
+	//push SR, then PC high (+8 cyc)
 	Push<Long>(sr << 16 | pc >> 16);
 
 	//read vector address (+8 cyc)
 	_r.pc = Read<Long>(vector << 2);
 
-	//prefetch (+8 cyc)
+	//The two handler fetches are separated by two internal cycles.
 	Prefetch();
-	if(exception == ExInterrupt) {
+	BusIdle(2);
+	Prefetch();
+}
+
+void GenesisM68K::RaiseAddressError(uint32_t address, FaultAccess access, uint32_t pc)
+{
+	//The low bits are R/W, I/N, and FC2:0. PC-relative operands use program space.
+	bool fetch = access == FaultAccess::InstructionFetch;
+	bool program = fetch || access == FaultAccess::ProgramRead;
+	uint16_t status = (_r.ird & 0xffe0) | (access != FaultAccess::DataWrite ? 0x10 : 0) | (_inInstruction ? 0 : 0x08) | (_r.s ? 4 : 0) | (program ? 2 : 1);
+	throw AddressFault { address, pc, ReadSR(), _r.ird, status };
+}
+
+void GenesisM68K::HandleAddressError(const AddressFault& fault)
+{
+	_inInstruction = false;
+	_r.stop = false;
+	WriteSR((fault.Sr | 0x2000) & 0x7fff); //Switch to SSP and clear trace.
+
+	try {
+		//The aborted access occupies four cycles without asserting AS; group-0
+		//entry adds eight internal cycles before the first stack write.
+		BusIdle(12);
+
+		//The original 68000 does not push this frame in address order.
+		Push<Word>(fault.Pc & 0xffff);
+		_r.a[7] -= 4;
+		Write<Word>(_r.a[7], fault.Sr);
+		Write<Word>(_r.a[7] + 2, fault.Pc >> 16);
+		Push<Word>(fault.Instruction);
+		Push<Word>(fault.Address & 0xffff);
+		_r.a[7] -= 4;
+		Write<Word>(_r.a[7], fault.Status);
+		Write<Word>(_r.a[7] + 2, fault.Address >> 16);
+
+		_r.pc = Read<Long>(VAddressError << 2);
+		Prefetch();
 		BusIdle(2);
+		Prefetch();
+	} catch(const AddressFault&) {
+		//An odd SSP or handler address during group-0 entry is a double fault.
+		_r.halted = true;
 	}
-	Prefetch();
 }
 
 void GenesisM68K::Interrupt(uint32_t vector, uint32_t priority)
 {
+	if(_r.halted) {
+		return;
+	}
 	uint32_t oldPc = GetInstructionPC();
 	_interruptReturnSp = _r.a[7];
-	Exception(ExInterrupt, vector, priority);
+	try {
+		Exception(ExInterrupt, vector, priority);
+	} catch(const AddressFault& fault) {
+		HandleAddressError(fault);
+		return;
+	}
 	if(_emu) {
 		_emu->ProcessInterrupt<CpuType::GenesisM68K>(oldPc, GetInstructionPC(), false);
 	}
@@ -130,28 +195,39 @@ void GenesisM68K::Interrupt(uint32_t vector, uint32_t priority)
 uint32_t GenesisM68K::ExecuteInstruction()
 {
 	_cycleAccum = 0;
+	_inInstruction = false;
 
-	//In ares, CPU::main() checks for pending interrupts before every instruction.
-	//We replicate this by calling CheckInterrupts() here. This is critical for
-	//correct VBlank delivery: the VDP sets the VBlank pending flag during its
-	//scanline execution, and the M68K must detect this on the next instruction
-	//that has SR.i low enough to accept the interrupt.
-	if(CheckInterrupts) {
-		CheckInterrupts();
-	}
+	try {
+		//STOP can be woken by an IRQ; a double-fault halt requires reset.
+		if(!_r.halted && CheckInterrupts) {
+			CheckInterrupts();
+		}
 
-	if(!_r.stop) {
-		if(_emu) {
-			_emu->ProcessInstruction<CpuType::GenesisM68K>();
+		if(!IsStopped()) {
+			if(_emu) {
+				_emu->ProcessInstruction<CpuType::GenesisM68K>();
+			}
+			_r.ird = _r.ir;
+			_fetchFaultPc = _r.pc - 2;
+			_inInstruction = true;
+			CheckAlignment(_r.pc - 4, FaultAccess::InstructionFetch);
+			_tracePending = _r.t;
+			_instructionTable[_r.ird]();
+			// Trace completes before the next boundary's IRQ poll, even after STOP.
+			if(_tracePending) {
+				Exception(ExTrace, VTrace);
+			}
+		} else {
+			if(_emu) {
+				_emu->ProcessHaltedCpu<CpuType::GenesisM68K>();
+			}
+			BusWait(1);
 		}
-		_r.ird = _r.ir;
-		_instructionTable[_r.ird]();
-	} else {
-		if(_emu) {
-			_emu->ProcessHaltedCpu<CpuType::GenesisM68K>();
-		}
-		BusWait(1);
+	} catch(const AddressFault& fault) {
+		HandleAddressError(fault);
 	}
+	_tracePending = false;
+	_inInstruction = false;
 	return _cycleAccum;
 }
 
@@ -259,7 +335,7 @@ void GenesisM68K::WriteSR(uint16_t sr)
 
 void GenesisM68K::SetInstructionPC(uint32_t pc, uint16_t opcode, uint16_t nextWord)
 {
-	_r.pc = pc + 4;
+	_r.pc = pc + PrefetchOffset();
 	_r.ir = opcode;
 	_r.irc = nextWord;
 }
@@ -301,23 +377,26 @@ void GenesisM68K::WriteBus(uint8_t upper, uint8_t lower, uint32_t address, uint1
 	}
 }
 
-template<uint32_t Size> uint32_t GenesisM68K::Read(uint32_t address)
+template<uint32_t Size> uint32_t GenesisM68K::Read(uint32_t address, FaultAccess access, int32_t pcOffset)
 {
+	if constexpr(Size != Byte) {
+		CheckAlignment(address, access, pcOffset);
+	}
 	if constexpr(Size == Byte) {
 		BusWait(4);
 		if(address & 1) {
 			return ReadBus(0, 1, address & ~1) & 0xFF; // /LDS
 		} else {
-			return (ReadBus(1, 0, address & ~1) >> 8) & 0xFF; // /UDS
+			return (ReadBus(1, 0, address) >> 8) & 0xFF; // /UDS
 		}
 	} else if constexpr(Size == Word) {
 		BusWait(4);
-		return ReadBus(1, 1, address & ~1);
+		return ReadBus(1, 1, address);
 	} else if constexpr(Size == Long) {
 		BusWait(4);
-		uint32_t data = ReadBus(1, 1, (address + 0) & ~1) << 16;
+		uint32_t data = ReadBus(1, 1, address) << 16;
 		BusWait(4);
-		return data | ReadBus(1, 1, (address + 2) & ~1) << 0;
+		return data | ReadBus(1, 1, address + 2);
 	}
 	GENESIS_UNREACHABLE();
 }
@@ -332,21 +411,37 @@ template<uint32_t Size, bool Order> void GenesisM68K::Write(uint32_t address, ui
 			WriteBus(1, 0, address & ~1, (data << 8) | ((uint8_t)data << 0)); // /UDS
 		}
 	} else if constexpr(Size == Word) {
+		CheckAlignment(address, FaultAccess::DataWrite);
 		BusWait(4);
-		WriteBus(1, 1, address & ~1, data);
+		WriteBus(1, 1, address, data);
 	} else if constexpr(Size == Long) {
 		if constexpr(Order) {
+			CheckAlignment(address + 2, FaultAccess::DataWrite);
 			BusWait(4);
-			WriteBus(1, 1, (address + 2) & ~1, data >> 0);
+			WriteBus(1, 1, address + 2, data >> 0);
 			BusWait(4);
-			WriteBus(1, 1, (address + 0) & ~1, data >> 16);
+			WriteBus(1, 1, address, data >> 16);
 		} else {
+			CheckAlignment(address, FaultAccess::DataWrite);
 			BusWait(4);
-			WriteBus(1, 1, (address + 0) & ~1, data >> 16);
+			WriteBus(1, 1, address, data >> 16);
 			BusWait(4);
-			WriteBus(1, 1, (address + 2) & ~1, data >> 0);
+			WriteBus(1, 1, address + 2, data >> 0);
 		}
 	}
+}
+
+uint16_t GenesisM68K::ReadExtensionWord(uint32_t address, uint16_t word)
+{
+	if(!_emu) {
+		return word;
+	}
+	address &= 0xFFFFFF;
+	uint8_t high = word >> 8;
+	uint8_t low = word;
+	_emu->ProcessMemoryRead<CpuType::GenesisM68K>(address, high, MemoryOperationType::ExecOperand);
+	_emu->ProcessMemoryRead<CpuType::GenesisM68K>(address + 1, low, MemoryOperationType::ExecOperand);
+	return (high << 8) | low;
 }
 
 template<uint32_t Size> uint32_t GenesisM68K::Extension()
@@ -354,19 +449,8 @@ template<uint32_t Size> uint32_t GenesisM68K::Extension()
 	if constexpr(Size == Byte) {
 		return (uint8_t)Extension<Word>();
 	} else if constexpr(Size == Word) {
-		BusWait(4);
-		_r.ir = _r.irc;
-		_r.irc = BusRead(1, 1, _r.pc & ~1);
-		_r.pc += 2;
-		if(_emu) {
-			uint32_t address = (_r.pc - 4) & 0xFFFFFF;
-			uint8_t high = _r.ir >> 8;
-			uint8_t low = _r.ir;
-			_emu->ProcessMemoryRead<CpuType::GenesisM68K>(address, high, MemoryOperationType::ExecOperand);
-			_emu->ProcessMemoryRead<CpuType::GenesisM68K>(address + 1, low, MemoryOperationType::ExecOperand);
-			return (high << 8) | low;
-		}
-		return _r.ir;
+		Prefetch();
+		return ReadExtensionWord(_r.pc - 4, _r.ir);
 	} else if constexpr(Size == Long) {
 		auto hi = Extension<Word>();
 		auto lo = Extension<Word>();
@@ -377,9 +461,10 @@ template<uint32_t Size> uint32_t GenesisM68K::Extension()
 
 uint16_t GenesisM68K::Prefetch()
 {
+	CheckAlignment(_r.pc, FaultAccess::InstructionFetch);
 	BusWait(4);
 	_r.ir = _r.irc;
-	_r.irc = BusRead(1, 1, _r.pc & ~1);
+	_r.irc = BusRead(1, 1, _r.pc);
 	_r.pc += 2;
 	return _r.ir;
 }
@@ -392,6 +477,13 @@ uint16_t GenesisM68K::Prefetched()
 	return _r.ir;
 }
 
+void GenesisM68K::PrefetchAfterStatusWrite()
+{
+	//The 68000 rereads the queued opcode before fetching the word after it.
+	Read<Word>(_r.pc - 2, FaultAccess::ProgramRead);
+	Prefetch();
+}
+
 template<uint32_t Size> uint32_t GenesisM68K::Pop()
 {
 	auto data = Read<Size>((uint32_t)_r.a[7]);
@@ -401,8 +493,9 @@ template<uint32_t Size> uint32_t GenesisM68K::Pop()
 
 template<uint32_t Size> void GenesisM68K::Push(uint32_t data)
 {
+	//Stack pushes write the high word first, unlike a predecrement MOVE.L.
 	_r.a[7] -= bytes<Size>();
-	return Write<Size, Reverse>((uint32_t)_r.a[7], data);
+	Write<Size>(_r.a[7], data);
 }
 
 // ============================================================================
@@ -442,7 +535,8 @@ uint32_t GenesisM68K::Prefetched(EffectiveAddress& ea)
 
 		case AbsoluteLongIndirect: {
 			auto hi = Prefetch();
-			auto lo = Prefetch();
+			//JMP and JSR already have the low word. Refill at the target.
+			auto lo = Prefetched();
 			return ea.address = hi << 16 | lo << 0;
 		}
 
@@ -558,18 +652,20 @@ template<uint32_t Size, bool Hold, bool Fast> uint32_t GenesisM68K::Read(Effecti
 				BusIdle(2);
 			}
 			auto address = ea.address - (ea.reg == 7 && Size == Byte ? bytes<Word>() : bytes<Size>());
-			auto data = Read<Size>(address);
+			//Hold preserves the original base for writeback, not the live An.
+			_r.a[ea.reg] = address;
 			if(!Hold) {
-				Write<Long>(AddressRegister { ea.reg }, ea.address = address);
+				ea.address = address;
 			}
-			return data;
+			//Predecrement takes effect before the read. A word fault stacks
+			//the prefetch cursor, while a long read faults on its first word.
+			return Read<Size>(address, FaultAccess::DataRead, Size == Word ? 0 : -2);
 		}
 
 		case AddressRegisterIndirectWithDisplacement:
-			return Read<Size>(ea.address);
-
 		case AddressRegisterIndirectWithIndex:
-			return Read<Size>(ea.address);
+			//The stacked PC still points to the displacement or index word.
+			return Read<Size>(ea.address, FaultAccess::DataRead, -4);
 
 		case AbsoluteShortIndirect:
 			return Read<Size>(ea.address);
@@ -578,10 +674,8 @@ template<uint32_t Size, bool Hold, bool Fast> uint32_t GenesisM68K::Read(Effecti
 			return Read<Size>(ea.address);
 
 		case ProgramCounterIndirectWithDisplacement:
-			return Read<Size>(ea.address);
-
 		case ProgramCounterIndirectWithIndex:
-			return Read<Size>(ea.address);
+			return Read<Size>(ea.address, FaultAccess::ProgramRead, -4);
 
 		case Immediate:
 			return clip<Size>(ea.address);
@@ -589,7 +683,7 @@ template<uint32_t Size, bool Hold, bool Fast> uint32_t GenesisM68K::Read(Effecti
 	return 0;
 }
 
-template<uint32_t Size, bool Hold> void GenesisM68K::Write(EffectiveAddress& ea, uint32_t data)
+template<uint32_t Size, bool LowWordFirst> void GenesisM68K::Write(EffectiveAddress& ea, uint32_t data)
 {
 	Fetch<Size>(ea);
 
@@ -601,43 +695,27 @@ template<uint32_t Size, bool Hold> void GenesisM68K::Write(EffectiveAddress& ea,
 			return Write<Size>(AddressRegister { ea.reg }, data);
 
 		case AddressRegisterIndirect:
-			return Write<Size>(ea.address, data);
+		case AddressRegisterIndirectWithDisplacement:
+		case AddressRegisterIndirectWithIndex:
+		case AbsoluteShortIndirect:
+		case AbsoluteLongIndirect:
+		case ProgramCounterIndirectWithDisplacement:
+		case ProgramCounterIndirectWithIndex:
+			return Write<Size, LowWordFirst>(ea.address, data);
 
 		case AddressRegisterIndirectWithPostIncrement: {
 			auto address = ea.address + (ea.reg == 7 && Size == Byte ? bytes<Word>() : bytes<Size>());
-			Write<Size>(ea.address, data);
-			if(!Hold) {
-				Write<Long>(AddressRegister { ea.reg }, ea.address = address);
-			}
+			Write<Size, LowWordFirst>(ea.address, data);
+			Write<Long>(AddressRegister { ea.reg }, ea.address = address);
 			return;
 		}
 
 		case AddressRegisterIndirectWithPreDecrement: {
 			auto address = ea.address - (ea.reg == 7 && Size == Byte ? bytes<Word>() : bytes<Size>());
 			Write<Size, Reverse>(address, data);
-			if(!Hold) {
-				Write<Long>(AddressRegister { ea.reg }, ea.address = address);
-			}
+			Write<Long>(AddressRegister { ea.reg }, ea.address = address);
 			return;
 		}
-
-		case AddressRegisterIndirectWithDisplacement:
-			return Write<Size>(ea.address, data);
-
-		case AddressRegisterIndirectWithIndex:
-			return Write<Size>(ea.address, data);
-
-		case AbsoluteShortIndirect:
-			return Write<Size>(ea.address, data);
-
-		case AbsoluteLongIndirect:
-			return Write<Size>(ea.address, data);
-
-		case ProgramCounterIndirectWithDisplacement:
-			return Write<Size>(ea.address, data);
-
-		case ProgramCounterIndirectWithIndex:
-			return Write<Size>(ea.address, data);
 
 		case Immediate:
 			return;
@@ -946,7 +1024,7 @@ template<uint32_t Size> void GenesisM68K::instructionADD(DataRegister from, Effe
 	auto target = Read<Size, Hold>(with);
 	auto result = ADD<Size>(source, target);
 	Prefetch();
-	Write<Size>(with, result);
+	Write<Size, Reverse>(with, result);
 }
 
 template<uint32_t Size> void GenesisM68K::instructionADDA(EffectiveAddress from, AddressRegister with)
@@ -969,7 +1047,7 @@ template<uint32_t Size> void GenesisM68K::instructionADDI(EffectiveAddress with)
 	auto target = Read<Size, Hold>(with);
 	auto result = ADD<Size>(source, target);
 	Prefetch();
-	Write<Size>(with, result);
+	Write<Size, Reverse>(with, result);
 	if constexpr(Size == Long) {
 		if(with.mode == DataRegisterDirect) {
 			BusIdle(4);
@@ -983,7 +1061,7 @@ template<uint32_t Size> void GenesisM68K::instructionADDQ(uint8_t immediate, Eff
 	auto target = Read<Size, Hold>(with);
 	auto result = ADD<Size>(source, target);
 	Prefetch();
-	Write<Size>(with, result);
+	Write<Size, Reverse>(with, result);
 	if constexpr(Size == Long) {
 		if(with.mode == DataRegisterDirect) {
 			BusIdle(4);
@@ -999,25 +1077,44 @@ template<uint32_t Size> void GenesisM68K::instructionADDQ(uint8_t immediate, Add
 	BusIdle(4);
 }
 
-template<uint32_t Size> void GenesisM68K::instructionADDX(EffectiveAddress from, EffectiveAddress with)
+uint32_t GenesisM68K::ReadExtendLong(uint8_t reg)
 {
-	auto source = Read<Size>(from);
-	auto target = Read<Size, Hold, Fast>(with);
-	auto result = ADD<Size, Extend>(source, target);
+	//ADDX.L and SUBX.L start with the low word. An changes only after that read succeeds.
+	uint32_t address = _r.a[reg] - 4;
+	uint32_t low = Read<Word>(address + 2, FaultAccess::DataRead, 0);
+	_r.a[reg] = address;
+	return Read<Word>(address) << 16 | low;
+}
+
+template<uint32_t Size, bool Subtract> void GenesisM68K::AddSubExtend(EffectiveAddress from, EffectiveAddress with)
+{
 	if constexpr(Size == Long) {
 		if(with.mode == AddressRegisterIndirectWithPreDecrement) {
-			Write<Word>(with, result >> 0);
+			BusIdle(2);
+			uint32_t source = ReadExtendLong(from.reg);
+			uint32_t target = ReadExtendLong(with.reg);
+			uint32_t result = Subtract ? SUB<Long, Extend>(source, target) : ADD<Long, Extend>(source, target);
+			uint32_t address = _r.a[with.reg];
+			Write<Word>(address + 2, result);
 			Prefetch();
-			Write<Word>(with, result >> 16);
-		} else {
-			Prefetch();
-			Write<Long>(with, result);
-			BusIdle(4);
+			Write<Word>(address, result >> 16);
+			return;
 		}
-	} else {
-		Prefetch();
-		Write<Size>(with, result);
 	}
+
+	uint32_t source = Read<Size>(from);
+	uint32_t target = Read<Size, Hold, Fast>(with);
+	uint32_t result = Subtract ? SUB<Size, Extend>(source, target) : ADD<Size, Extend>(source, target);
+	Prefetch();
+	Write<Size>(with, result);
+	if constexpr(Size == Long) {
+		BusIdle(4);
+	}
+}
+
+template<uint32_t Size> void GenesisM68K::instructionADDX(EffectiveAddress from, EffectiveAddress with)
+{
+	AddSubExtend<Size, false>(from, with);
 }
 
 template<uint32_t Size> void GenesisM68K::instructionAND(EffectiveAddress from, DataRegister with)
@@ -1042,7 +1139,7 @@ template<uint32_t Size> void GenesisM68K::instructionAND(DataRegister from, Effe
 	auto target = Read<Size, Hold>(with);
 	auto result = AND<Size>(source, target);
 	Prefetch();
-	Write<Size>(with, result);
+	Write<Size, Reverse>(with, result);
 }
 
 template<uint32_t Size> void GenesisM68K::instructionANDI(EffectiveAddress with)
@@ -1051,7 +1148,7 @@ template<uint32_t Size> void GenesisM68K::instructionANDI(EffectiveAddress with)
 	auto target = Read<Size, Hold>(with);
 	auto result = AND<Size>(source, target);
 	Prefetch();
-	Write<Size>(with, result);
+	Write<Size, Reverse>(with, result);
 	if constexpr(Size == Long) {
 		if(with.mode == DataRegisterDirect) {
 			BusIdle(4);
@@ -1064,8 +1161,7 @@ void GenesisM68K::instructionANDI_TO_CCR()
 	auto data = Extension<Word>();
 	WriteCCR(ReadCCR() & data);
 	BusIdle(8);
-	Read<Word>(_r.pc);
-	Prefetch();
+	PrefetchAfterStatusWrite();
 }
 
 void GenesisM68K::instructionANDI_TO_SR()
@@ -1074,8 +1170,7 @@ void GenesisM68K::instructionANDI_TO_SR()
 		auto data = Extension<Word>();
 		WriteSR(ReadSR() & data);
 		BusIdle(8);
-		Read<Word>(_r.pc);
-		Prefetch();
+		PrefetchAfterStatusWrite();
 	}
 }
 
@@ -1251,6 +1346,8 @@ void GenesisM68K::instructionBSR(uint8_t displacement)
 	_r.pc -= 2;
 	Push<Long>(_r.pc);
 	_r.pc += offset;
+	//BSR has already committed the branch when the target fetch fails.
+	_fetchFaultPc = _r.pc;
 	Prefetch();
 	Prefetch();
 }
@@ -1311,7 +1408,7 @@ template<uint32_t Size> void GenesisM68K::instructionCLR(EffectiveAddress with)
 {
 	Read<Size, Hold>(with);
 	Prefetch();
-	Write<Size>(with, 0);
+	Write<Size, Reverse>(with, 0);
 	if constexpr(Size == Long) {
 		if(with.mode == DataRegisterDirect || with.mode == AddressRegisterDirect) {
 			BusIdle(2);
@@ -1358,7 +1455,21 @@ template<uint32_t Size> void GenesisM68K::instructionCMPI(EffectiveAddress with)
 
 template<uint32_t Size> void GenesisM68K::instructionCMPM(EffectiveAddress from, EffectiveAddress with)
 {
+	//CMPM stacks the prefetch cursor on either fault. The first long
+	//operand advances its register by one word before the alignment check.
+	if constexpr(Size != Byte) {
+		uint32_t address = _r.a[from.reg];
+		if(address & 1) {
+			if constexpr(Size == Long) {
+				_r.a[from.reg] += 2;
+			}
+			RaiseAddressError(address, FaultAccess::DataRead, _r.pc);
+		}
+	}
 	auto source = Read<Size>(from);
+	if constexpr(Size != Byte) {
+		CheckAlignment(_r.a[with.reg], FaultAccess::DataRead, 0);
+	}
 	auto target = Read<Size>(with);
 	CMP<Size>(source, target);
 	Prefetch();
@@ -1525,7 +1636,7 @@ template<uint32_t Size> void GenesisM68K::instructionEOR(DataRegister from, Effe
 	auto target = Read<Size, Hold>(with);
 	auto result = EOR<Size>(source, target);
 	Prefetch();
-	Write<Size>(with, result);
+	Write<Size, Reverse>(with, result);
 	if constexpr(Size == Long) {
 		if(with.mode == DataRegisterDirect) {
 			BusIdle(4);
@@ -1539,7 +1650,7 @@ template<uint32_t Size> void GenesisM68K::instructionEORI(EffectiveAddress with)
 	auto target = Read<Size, Hold>(with);
 	auto result = EOR<Size>(source, target);
 	Prefetch();
-	Write<Size>(with, result);
+	Write<Size, Reverse>(with, result);
 	if constexpr(Size == Long) {
 		if(with.mode == DataRegisterDirect) {
 			BusIdle(4);
@@ -1552,8 +1663,7 @@ void GenesisM68K::instructionEORI_TO_CCR()
 	auto data = Extension<Word>();
 	WriteCCR(ReadCCR() ^ data);
 	BusIdle(8);
-	Read<Word>(_r.pc);
-	Prefetch();
+	PrefetchAfterStatusWrite();
 }
 
 void GenesisM68K::instructionEORI_TO_SR()
@@ -1562,8 +1672,7 @@ void GenesisM68K::instructionEORI_TO_SR()
 		auto data = Extension<Word>();
 		WriteSR(ReadSR() ^ data);
 		BusIdle(8);
-		Read<Word>(_r.pc);
-		Prefetch();
+		PrefetchAfterStatusWrite();
 	}
 }
 
@@ -1636,11 +1745,15 @@ void GenesisM68K::instructionJMP(EffectiveAddress from)
 
 void GenesisM68K::instructionJSR(EffectiveAddress from)
 {
-	auto ir = Prefetched(from);
-	auto pc = _r.pc;
-	_r.pc = ir;
+	uint32_t target = Prefetched(from);
+	uint32_t returnPc = _r.pc - 2;
+	//Only absolute JSR advances the fault PC past its extension words.
+	if(from.mode == AbsoluteShortIndirect || from.mode == AbsoluteLongIndirect) {
+		_fetchFaultPc = returnPc;
+	}
+	_r.pc = target;
 	Prefetch();
-	Push<Long>(pc - 2);
+	Push<Long>(returnPc);
 	Prefetch();
 }
 
@@ -1711,18 +1824,71 @@ void GenesisM68K::instructionLSR(EffectiveAddress with)
 	Write<Word>(with, result);
 }
 
-template<uint32_t Size> void GenesisM68K::instructionMOVE(EffectiveAddress from, EffectiveAddress to)
+template<uint32_t Size> void GenesisM68K::SetMoveFlags(uint32_t data)
 {
-	auto data = Read<Size>(from);
 	_r.c = 0;
 	_r.v = 0;
 	_r.z = clip<Size>(data) == 0;
 	_r.n = sign<Size>(data) < 0;
+}
+
+template<uint32_t Size> void GenesisM68K::RaiseMoveWriteError(const EffectiveAddress& to, uint32_t data, bool memorySource)
+{
+	uint32_t address = to.address;
+	bool indirect = to.mode == AddressRegisterIndirect || to.mode == AddressRegisterIndirectWithPostIncrement;
+	uint32_t pc = indirect ? _r.pc : _r.pc - 2;
+	if(to.mode == AddressRegisterIndirectWithPreDecrement) {
+		//The low word goes first. Only MOVE.W has committed An and the
+		//next instruction word by the time this write fails.
+		address -= 2;
+		if constexpr(Size == Word) {
+			_r.a[to.reg] = address;
+			_r.ird = _r.ir;
+		}
+	}
+
+	if constexpr(Size == Word) {
+		SetMoveFlags<Word>(data);
+	} else if(memorySource && (indirect || to.mode == AbsoluteLongIndirect)) {
+		SetMoveFlags<Word>(data);
+	} else if(!memorySource && (to.mode == AddressRegisterIndirectWithDisplacement || to.mode == AddressRegisterIndirectWithIndex)) {
+		//The high word has updated N and Z, but C and V are still live.
+		_r.n = sign<Long>(data) < 0;
+		_r.z = _r.z && (data >> 16) == 0;
+	} else if(!indirect) {
+		SetMoveFlags<Long>(data);
+	}
+	//A long write from a register or immediate to (An) or (An)+ retains the old CCR.
+	RaiseAddressError(address, FaultAccess::DataWrite, pc);
+}
+
+template<uint32_t Size> void GenesisM68K::instructionMOVE(EffectiveAddress from, EffectiveAddress to)
+{
+	uint32_t data = Read<Size>(from);
+	bool memorySource = from.mode >= AddressRegisterIndirect && from.mode < Immediate;
+	bool deferPrefetch = memorySource && to.mode == AbsoluteLongIndirect;
+	if(deferPrefetch) {
+		//Consume the low address word without fetching the next opcode yet.
+		to.address = Extension<Word>() << 16;
+		to.address |= ReadExtensionWord(_r.pc - 2, _r.irc);
+		to.valid = true;
+	} else {
+		Fetch<Size>(to);
+	}
 	if(to.mode == AddressRegisterIndirectWithPreDecrement) {
 		Prefetch();
-		Write<Size>(to, data);
-	} else {
-		Write<Size>(to, data);
+	}
+	if constexpr(Size != Byte) {
+		if(to.mode != DataRegisterDirect && (to.address & 1)) {
+			RaiseMoveWriteError<Size>(to, data, memorySource);
+		}
+	}
+	SetMoveFlags<Size>(data);
+	Write<Size>(to, data);
+	if(deferPrefetch) {
+		Prefetch();
+	}
+	if(to.mode != AddressRegisterIndirectWithPreDecrement) {
 		Prefetch();
 	}
 }
@@ -1738,6 +1904,11 @@ template<uint32_t Size> void GenesisM68K::instructionMOVEM_TO_MEM(EffectiveAddre
 {
 	auto list = Extension<Word>();
 	auto addr = Fetch<Long>(to);
+	if(list) {
+		//Predecrement writes the low word first, even for a long transfer.
+		uint32_t firstWord = to.mode == AddressRegisterIndirectWithPreDecrement ? addr - 2 : addr;
+		CheckAlignment(firstWord, FaultAccess::DataWrite, 0);
+	}
 	for(uint32_t n = 0; n < 16; n++) {
 		if(!bit(list, n)) {
 			continue;
@@ -1770,6 +1941,11 @@ template<uint32_t Size> void GenesisM68K::instructionMOVEM_TO_REG(EffectiveAddre
 {
 	auto list = Extension<Word>();
 	auto addr = Fetch<Long>(from);
+	FaultAccess access = from.mode == ProgramCounterIndirectWithDisplacement || from.mode == ProgramCounterIndirectWithIndex ? FaultAccess::ProgramRead : FaultAccess::DataRead;
+	//MOVEM reads one extra word even with an empty mask. Indexed reads
+	//stack the index word's PC instead of the prefetch cursor.
+	bool indexed = from.mode == AddressRegisterIndirectWithIndex || from.mode == ProgramCounterIndirectWithIndex;
+	CheckAlignment(addr, access, indexed ? -4 : 0);
 	for(uint32_t n = 0; n < 16; n++) {
 		if(!bit(list, n)) {
 			continue;
@@ -1778,7 +1954,7 @@ template<uint32_t Size> void GenesisM68K::instructionMOVEM_TO_REG(EffectiveAddre
 		if(from.mode == AddressRegisterIndirectWithPreDecrement) {
 			addr -= bytes<Size>();
 		}
-		auto data = Read<Size>(addr);
+		auto data = Read<Size>(addr, access);
 		data = sign<Size>(data);
 		index < 8 ? Write<Long>(DataRegister { index }, data) : Write<Long>(AddressRegister { index }, data);
 		if(from.mode != AddressRegisterIndirectWithPreDecrement) {
@@ -1788,7 +1964,7 @@ template<uint32_t Size> void GenesisM68K::instructionMOVEM_TO_REG(EffectiveAddre
 	if(from.mode == AddressRegisterIndirectWithPreDecrement) {
 		addr -= 2;
 	}
-	Read<Word>(addr);
+	Read<Word>(addr, access);
 	AddressRegister with { from.reg };
 	if(from.mode == AddressRegisterIndirectWithPreDecrement) {
 		Write<Long>(with, addr);
@@ -1853,8 +2029,7 @@ void GenesisM68K::instructionMOVE_TO_CCR(EffectiveAddress from)
 	auto data = Read<Word>(from);
 	BusIdle(4);
 	WriteCCR(data);
-	BusIdle(4);
-	Prefetch();
+	PrefetchAfterStatusWrite();
 }
 
 void GenesisM68K::instructionMOVE_TO_SR(EffectiveAddress from)
@@ -1863,8 +2038,7 @@ void GenesisM68K::instructionMOVE_TO_SR(EffectiveAddress from)
 		auto data = Read<Word>(from);
 		BusIdle(4);
 		WriteSR(data);
-		BusIdle(4);
-		Prefetch();
+		PrefetchAfterStatusWrite();
 	}
 }
 
@@ -1950,7 +2124,7 @@ template<uint32_t Size> void GenesisM68K::instructionNEG(EffectiveAddress with)
 {
 	auto result = SUB<Size>(Read<Size, Hold>(with), 0);
 	Prefetch();
-	Write<Size>(with, result);
+	Write<Size, Reverse>(with, result);
 	if constexpr(Size == Long) {
 		if(with.mode == DataRegisterDirect || with.mode == AddressRegisterDirect) {
 			BusIdle(2);
@@ -1962,7 +2136,7 @@ template<uint32_t Size> void GenesisM68K::instructionNEGX(EffectiveAddress with)
 {
 	auto result = SUB<Size, Extend>(Read<Size, Hold>(with), 0);
 	Prefetch();
-	Write<Size>(with, result);
+	Write<Size, Reverse>(with, result);
 	if constexpr(Size == Long) {
 		if(with.mode == DataRegisterDirect || with.mode == AddressRegisterDirect) {
 			BusIdle(2);
@@ -1979,7 +2153,7 @@ template<uint32_t Size> void GenesisM68K::instructionNOT(EffectiveAddress with)
 {
 	auto result = ~Read<Size, Hold>(with);
 	Prefetch();
-	Write<Size>(with, result);
+	Write<Size, Reverse>(with, result);
 	if constexpr(Size == Long) {
 		if(with.mode == DataRegisterDirect || with.mode == AddressRegisterDirect) {
 			BusIdle(2);
@@ -2013,7 +2187,7 @@ template<uint32_t Size> void GenesisM68K::instructionOR(DataRegister from, Effec
 	auto target = Read<Size, Hold>(with);
 	auto result = OR<Size>(source, target);
 	Prefetch();
-	Write<Size>(with, result);
+	Write<Size, Reverse>(with, result);
 }
 
 template<uint32_t Size> void GenesisM68K::instructionORI(EffectiveAddress with)
@@ -2022,7 +2196,7 @@ template<uint32_t Size> void GenesisM68K::instructionORI(EffectiveAddress with)
 	auto target = Read<Size, Hold>(with);
 	auto result = OR<Size>(source, target);
 	Prefetch();
-	Write<Size>(with, result);
+	Write<Size, Reverse>(with, result);
 	if constexpr(Size == Long) {
 		if(with.mode == DataRegisterDirect) {
 			BusIdle(4);
@@ -2035,8 +2209,7 @@ void GenesisM68K::instructionORI_TO_CCR()
 	auto data = Extension<Word>();
 	WriteCCR(ReadCCR() | data);
 	BusIdle(8);
-	Read<Word>(_r.pc);
-	Prefetch();
+	PrefetchAfterStatusWrite();
 }
 
 void GenesisM68K::instructionORI_TO_SR()
@@ -2045,8 +2218,7 @@ void GenesisM68K::instructionORI_TO_SR()
 		auto data = Extension<Word>();
 		WriteSR(ReadSR() | data);
 		BusIdle(8);
-		Read<Word>(_r.pc);
-		Prefetch();
+		PrefetchAfterStatusWrite();
 	}
 }
 
@@ -2246,10 +2418,10 @@ void GenesisM68K::instructionSCC(uint8_t test, EffectiveAddress to)
 void GenesisM68K::instructionSTOP()
 {
 	if(Supervisor()) {
-		auto sr = Extension<Word>();
+		uint16_t sr = ReadExtensionWord(_r.pc - 2, _r.irc);
+		BusIdle(4);
 		WriteSR(sr);
 		_r.stop = true;
-		Prefetch();
 	}
 }
 
@@ -2275,7 +2447,7 @@ template<uint32_t Size> void GenesisM68K::instructionSUB(DataRegister from, Effe
 	auto target = Read<Size, Hold>(with);
 	auto result = SUB<Size>(source, target);
 	Prefetch();
-	Write<Size>(with, result);
+	Write<Size, Reverse>(with, result);
 	if constexpr(Size == Long) {
 		if(with.mode == DataRegisterDirect || with.mode == AddressRegisterDirect) {
 			BusIdle(4);
@@ -2303,7 +2475,7 @@ template<uint32_t Size> void GenesisM68K::instructionSUBI(EffectiveAddress with)
 	auto target = Read<Size, Hold>(with);
 	auto result = SUB<Size>(source, target);
 	Prefetch();
-	Write<Size>(with, result);
+	Write<Size, Reverse>(with, result);
 	if constexpr(Size == Long) {
 		if(with.mode == DataRegisterDirect) {
 			BusIdle(4);
@@ -2317,7 +2489,7 @@ template<uint32_t Size> void GenesisM68K::instructionSUBQ(uint8_t immediate, Eff
 	auto target = Read<Size, Hold>(with);
 	auto result = SUB<Size>(source, target);
 	Prefetch();
-	Write<Size>(with, result);
+	Write<Size, Reverse>(with, result);
 	if constexpr(Size == Long) {
 		if(with.mode == DataRegisterDirect) {
 			BusIdle(4);
@@ -2335,23 +2507,7 @@ template<uint32_t Size> void GenesisM68K::instructionSUBQ(uint8_t immediate, Add
 
 template<uint32_t Size> void GenesisM68K::instructionSUBX(EffectiveAddress from, EffectiveAddress with)
 {
-	auto source = Read<Size>(from);
-	auto target = Read<Size, Hold, Fast>(with);
-	auto result = SUB<Size, Extend>(source, target);
-	if constexpr(Size == Long) {
-		if(with.mode == AddressRegisterIndirectWithPreDecrement) {
-			Write<Word>(with, result >> 0);
-			Prefetch();
-			Write<Word>(with, result >> 16);
-		} else {
-			Prefetch();
-			Write<Long>(with, result);
-			BusIdle(4);
-		}
-	} else {
-		Prefetch();
-		Write<Size>(with, result);
-	}
+	AddSubExtend<Size, true>(from, with);
 }
 
 void GenesisM68K::instructionSWAP(DataRegister with)
@@ -2399,11 +2555,10 @@ void GenesisM68K::instructionTRAP(uint8_t vector)
 
 void GenesisM68K::instructionTRAPV()
 {
+	Prefetch();
 	if(_r.v) {
-		Prefetched();
 		return Exception(ExOverflow, VOverflow);
 	}
-	Prefetch();
 }
 
 template<uint32_t Size> void GenesisM68K::instructionTST(EffectiveAddress from)
@@ -2419,7 +2574,10 @@ template<uint32_t Size> void GenesisM68K::instructionTST(EffectiveAddress from)
 void GenesisM68K::instructionUNLK(AddressRegister with)
 {
 	auto sp = AddressRegister { 7 };
-	Write<Long>(sp, Read<Long>(with));
+	//An odd frame pointer must fault while the original stack is still usable.
+	uint32_t frame = Read<Long>(with);
+	CheckAlignment(frame, FaultAccess::DataRead, 0);
+	Write<Long>(sp, frame);
 	Write<Long>(with, Pop<Long>());
 	Prefetch();
 }
@@ -2437,7 +2595,11 @@ void GenesisM68K::Serialize(Serializer& s)
 		SVI(_r.a[i]);
 	}
 	SV(_r.sp);
-	SV(_r.pc);
+	//Older states store the cursor after two extra prefetches during STOP.
+	//Keep that convention on disk and expose the actual cursor to the debugger.
+	bool diskState = s.GetFormat() != SerializeFormat::Map;
+	uint32_t pc = _r.pc + (diskState && _r.stop ? 4 : 0);
+	s.Stream(pc, "_r.pc");
 	SV(_r.c);
 	SV(_r.v);
 	SV(_r.z);
@@ -2450,7 +2612,15 @@ void GenesisM68K::Serialize(Serializer& s)
 	SV(_r.ir);
 	SV(_r.ird);
 	SV(_r.stop);
+	if(!s.IsSaving()) {
+		_r.pc = pc - (diskState && _r.stop ? 4 : 0);
+	}
 	SV(_r.reset);
+	if(!s.IsSaving() && s.GetFormat() != SerializeFormat::Map) {
+		//Older states cannot represent a double-fault halt.
+		_r.halted = false;
+	}
+	SV(_r.halted);
 }
 
 // ============================================================================
@@ -3903,9 +4073,9 @@ template void GenesisM68K::Write<GenesisM68K::Word>(AddressRegister, uint32_t);
 template void GenesisM68K::Write<GenesisM68K::Long>(AddressRegister, uint32_t);
 
 //memory.cpp
-template uint32_t GenesisM68K::Read<GenesisM68K::Byte>(uint32_t);
-template uint32_t GenesisM68K::Read<GenesisM68K::Word>(uint32_t);
-template uint32_t GenesisM68K::Read<GenesisM68K::Long>(uint32_t);
+template uint32_t GenesisM68K::Read<GenesisM68K::Byte>(uint32_t, FaultAccess, int32_t);
+template uint32_t GenesisM68K::Read<GenesisM68K::Word>(uint32_t, FaultAccess, int32_t);
+template uint32_t GenesisM68K::Read<GenesisM68K::Long>(uint32_t, FaultAccess, int32_t);
 template void GenesisM68K::Write<GenesisM68K::Byte, false>(uint32_t, uint32_t);
 template void GenesisM68K::Write<GenesisM68K::Word, false>(uint32_t, uint32_t);
 template void GenesisM68K::Write<GenesisM68K::Long, false>(uint32_t, uint32_t);

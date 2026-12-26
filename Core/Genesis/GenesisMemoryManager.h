@@ -5,6 +5,7 @@
 #include "Shared/CheatManager.h"
 #include "Shared/MemoryOperationType.h"
 #include "Debugger/AddressInfo.h"
+#include "Genesis/GenesisTypes.h"
 
 class Emulator;
 class GenesisConsole;
@@ -41,13 +42,12 @@ public:
 		uint8_t* sram, uint32_t sramSize,
 		uint32_t sramStart, bool sramWritable, bool sramOddByte,
 		bool useSsfMapper, uint8_t* romBank,
-		bool useEeprom, GenesisEeprom* eeprom,
-		uint8_t eepromRsda, uint8_t eepromWsda, uint8_t eepromWscl, bool eepromIgnoresWriteStrobes);
+		GenesisEeprom* eeprom, GenesisEepromBoard eepromBoard);
 
 	void Reset();
 
 	//--- M68K bus interface (word-granularity, set on GenesisM68K) ---
-	uint16_t M68KRead(uint8_t upper, uint8_t lower, uint32_t address);
+	uint16_t M68KRead(uint8_t upper, uint8_t lower, uint32_t address, CpuType cpuType);
 	void M68KWrite(uint8_t upper, uint8_t lower, uint32_t address, uint16_t data, CpuType cpuType);
 
 	//--- Z80 bus interface (byte-granularity, set on GenesisZ80) ---
@@ -139,17 +139,10 @@ private:
 	bool _useSsfMapper = false;
 	uint8_t* _romBank = nullptr; //points to GenesisConsole::_romBank[8]
 
-	//EEPROM (M24C I2C serial) save storage. When _useEeprom is true,
-	//the SRAM address range is used for SDA/SCL bit-banging instead of
-	//parallel SRAM. The EEPROM object is owned by GenesisConsole; this
-	//is a non-owning pointer used for read/write/bit-bang access.
-	//Reference: ares/md/cartridge/board/standard.cpp read/write for m24c.
-	bool _useEeprom = false;
+	//The cartridge save window carries serial EEPROM signals when a chip is present.
 	GenesisEeprom* _eeprom = nullptr;
-	uint8_t _eepromRsda = 0; //bit position of SDA on reads
-	uint8_t _eepromWsda = 0; //bit position of SDA on writes
-	uint8_t _eepromWscl = 1; //bit position of SCL on writes
-	bool _eepromIgnoresWriteStrobes = false;
+	GenesisEepromBoard _eepromBoard = GenesisEepromBoard::Sega;
+	bool _eepromReadEnabled = true;
 	uint8_t* _originalEeprom = nullptr; //snapshot for change detection
 
 	//Z80 bank register (determines which 32KB window of the M68K bus
@@ -176,7 +169,8 @@ private:
 	uint16_t ReadRomWord(uint32_t address);
 	uint16_t ReadSramWord(uint32_t address);
 	void WriteSramWord(uint32_t address, uint16_t data, uint8_t upper, uint8_t lower);
-	uint16_t ReadEepromWord(uint16_t data, uint8_t upper, uint8_t lower);
+	bool IsEepromAddress(uint32_t address) const;
+	uint16_t ReadEepromWord(uint8_t lower) const;
 	void WriteEepromWord(uint16_t data, uint8_t upper, uint8_t lower);
 	uint16_t ReadM68KIO(uint32_t address, uint16_t openBus);
 	void WriteM68KIO(uint32_t address, uint8_t upper, uint8_t lower, uint16_t data, CpuType cpuType);

@@ -14,6 +14,42 @@
 #include "Shared/CheatManager.h"
 #include "Utilities/Serializer.h"
 
+static bool IsM68kZ80Ram(uint32_t address)
+{
+	// A14 selects the RAM half of the Z80 bus. A13 and A15 are mirrors.
+	return (address & 0xFF4000) == 0xA00000;
+}
+
+// Within the 68000 Z80-bus window, A14:A13 select the device and A15 is ignored.
+static bool IsYm2612Port(uint32_t address)
+{
+	return (address & 0x6000) == 0x4000;
+}
+
+static bool IsZ80VdpPort(uint32_t m68kAddress)
+{
+	return m68kAddress >= 0xC00000 && m68kAddress <= 0xC000FF;
+}
+
+//Approximate the cartridge-bus refresh wait in whole 68000 cycles.
+//https://plutiedev.com/mirror/kabuto-hardware-notes#the-bus-system
+static constexpr uint32_t CartridgeRefreshWait(uint64_t cycle, uint32_t accessCycles)
+{
+	constexpr uint32_t RefreshPeriod = 128;
+	constexpr uint32_t RefreshWaitCycles = 2;
+	uint32_t phase = cycle % RefreshPeriod;
+	uint32_t windowStart = RefreshPeriod - accessCycles - RefreshWaitCycles;
+	return phase >= windowStart ? std::min(RefreshWaitCycles, RefreshPeriod - phase) : 0;
+}
+
+static void WaitForCartridgeRefresh(GenesisConsole& console, GenesisM68K& cpu, uint32_t address)
+{
+	if((address & 0xFFFFFF) < 0x800000) {
+		uint64_t cycle = console.GetCpuMasterClock(CpuType::GenesisM68K) / GenesisM68kClockDivider;
+		cpu.AddCycles(CartridgeRefreshWait(cycle, 4));
+	}
+}
+
 GenesisMemoryManager::GenesisMemoryManager()
 {
 	_m68kRam = new uint8_t[M68KRamSize];
@@ -38,8 +74,7 @@ void GenesisMemoryManager::Init(Emulator* emu, GenesisConsole* console,
 	uint8_t* sram, uint32_t sramSize,
 	uint32_t sramStart, bool sramWritable, bool sramOddByte,
 	bool useSsfMapper, uint8_t* romBank,
-	bool useEeprom, GenesisEeprom* eeprom,
-	uint8_t eepromRsda, uint8_t eepromWsda, uint8_t eepromWscl, bool eepromIgnoresWriteStrobes)
+	GenesisEeprom* eeprom, GenesisEepromBoard eepromBoard)
 {
 	_emu = emu;
 	_console = console;
@@ -68,15 +103,9 @@ void GenesisMemoryManager::Init(Emulator* emu, GenesisConsole* console,
 	//it. For non-banked carts, SRAM is always accessible when present.
 	_sramEnable = _useSsfMapper ? false : (sramSize > 0);
 
-	//EEPROM state (owned by GenesisConsole; we hold a pointer for
-	//bit-banging access). When _useEeprom is true, the SRAM address
-	//range is repurposed for SDA/SCL bit-banging.
-	_useEeprom = useEeprom;
 	_eeprom = eeprom;
-	_eepromRsda = eepromRsda;
-	_eepromWsda = eepromWsda;
-	_eepromWscl = eepromWscl;
-	_eepromIgnoresWriteStrobes = eepromIgnoresWriteStrobes;
+	_eepromBoard = eepromBoard;
+	_eepromReadEnabled = _eepromBoard != GenesisEepromBoard::Acclaim32M;
 
 	//Register memory regions with the emulator for debugger/cheat support
 	_emu->RegisterMemory(MemoryType::GenesisM68KRam, _m68kRam, M68KRamSize);
@@ -91,7 +120,7 @@ void GenesisMemoryManager::Init(Emulator* emu, GenesisConsole* console,
 	//debugger's memory viewer can inspect save contents. The EEPROM is
 	//not directly memory-mapped (access is via I2C bit-banging), but
 	//exposing the raw bytes is useful for debugging saves.
-	if(_useEeprom && _eeprom && _eeprom->size() > 0) {
+	if(_eeprom) {
 		_emu->RegisterMemory(MemoryType::GenesisCartridgeRam, _eeprom->memory, _eeprom->size());
 	}
 
@@ -105,17 +134,21 @@ void GenesisMemoryManager::Init(Emulator* emu, GenesisConsole* console,
 		_originalSram = new uint8_t[_sramSize];
 		memcpy(_originalSram, _sram, _sramSize);
 	}
-	if(_useEeprom && _eeprom && _eeprom->size() > 0) {
+	if(_eeprom) {
 		uint32_t eepromSize = _eeprom->size();
 		_originalEeprom = new uint8_t[eepromSize];
 		memcpy(_originalEeprom, _eeprom->memory, eepromSize);
 	}
 
 	//Wire M68K bus callbacks
+	//The Mega Drive bus suppresses the write half of a memory TAS.
+	_m68k->BusLockable = [] { return false; };
 	_m68k->BusRead = [this](uint8_t upper, uint8_t lower, uint32_t address) -> uint16_t {
-		return M68KRead(upper, lower, address);
+		WaitForCartridgeRefresh(*_console, *_m68k, address);
+		return M68KRead(upper, lower, address, CpuType::GenesisM68K);
 	};
 	_m68k->BusWrite = [this](uint8_t upper, uint8_t lower, uint32_t address, uint16_t data) {
+		WaitForCartridgeRefresh(*_console, *_m68k, address);
 		M68KWrite(upper, lower, address, data, CpuType::GenesisM68K);
 	};
 	_m68k->BusIdle = [this](uint32_t cycles) {
@@ -123,6 +156,23 @@ void GenesisMemoryManager::Init(Emulator* emu, GenesisConsole* console,
 	};
 	_m68k->BusWait = [this](uint32_t cycles) {
 		_m68k->AddCycles(cycles);
+	};
+	_m68k->InterruptAcknowledgeCycles = [this]() -> uint32_t {
+		//VPA synchronizes the acknowledge cycle to the divide-by-ten E clock.
+		//Use the measured nine-cycle minimum on the Mega Drive.
+		//https://gendev.spritesmind.net/forum/viewtopic.php?p=27485#p27485
+		constexpr uint32_t EClockPeriod = 10;
+		constexpr uint32_t MinimumCycles = 9;
+		uint64_t cpuClock = _console->GetCpuMasterClock(CpuType::GenesisM68K) / GenesisM68kClockDivider;
+		uint32_t phase = (uint32_t)((cpuClock + MinimumCycles) % EClockPeriod);
+		uint32_t alignmentCycles = (EClockPeriod - phase) % EClockPeriod;
+		return MinimumCycles + alignmentCycles;
+	};
+	_m68k->AcknowledgeInterrupt = [this]() {
+		uint64_t clock = _console->GetCpuMasterClock(CpuType::GenesisM68K);
+		_console->RunZ80Until(clock);
+		_console->RunVdpUntil(clock);
+		_vdp->AcknowledgeIrq();
 	};
 	_m68k->CheckInterrupts = [this]() -> bool {
 		if(!_vdp->GetVblankIrq() && !_vdp->GetHblankIrq() && !_vdp->GetExternalIrq()) {
@@ -157,6 +207,7 @@ void GenesisMemoryManager::Reset()
 	_vdpEnable[0] = !_tmssEnable;
 	_vdpEnable[1] = !_tmssEnable;
 	_romEnable = !_tmssEnable;
+	_eepromReadEnabled = _eepromBoard != GenesisEepromBoard::Acclaim32M;
 	_io = {};
 	_io.version = _tmssEnable ? 1 : 0;
 }
@@ -165,7 +216,7 @@ void GenesisMemoryManager::Reset()
 // M68K bus read
 // ============================================================================
 
-uint16_t GenesisMemoryManager::M68KRead(uint8_t upper, uint8_t lower, uint32_t address)
+uint16_t GenesisMemoryManager::M68KRead(uint8_t upper, uint8_t lower, uint32_t address, CpuType cpuType)
 {
 	address &= 0x00FFFFFE; //word-align
 
@@ -179,35 +230,41 @@ uint16_t GenesisMemoryManager::M68KRead(uint8_t upper, uint8_t lower, uint32_t a
 		//EEPROM access: SDA bit is read from the configured bit position
 		//of the word at _sramStart. The rest of the word is open bus.
 		//Takes priority over SRAM (a cart has one or the other, never both).
-		if(_useEeprom && _eeprom && address >= _sramStart && address < _sramStart + _sramSize) {
-			return ReadEepromWord(0xFFFF, upper, lower);
+		if(_eepromReadEnabled && IsEepromAddress(address)) {
+			return ReadEepromWord(lower);
 		}
 		//Banked cartridge: use bank mapping
 		if(address >= _sramStart && address < GetSramEnd() && _sram && _sramEnable) {
 			return ReadSramWord(address);
+		}
+		if(cpuType == CpuType::GenesisZ80) {
+			//The external read has already paid the arbitration wait. A cartridge
+			//transfer can also be stretched by refresh, independently of that wait.
+			uint64_t cycle = _console->GetCpuMasterClock(cpuType) / GenesisM68kClockDivider;
+			uint32_t clocks = CartridgeRefreshWait(cycle, 2) * GenesisM68kClockDivider;
+			_z80->AddCycles((clocks + GenesisZ80ClockDivider - 1) / GenesisZ80ClockDivider);
 		}
 		return ReadRomWord(address);
 	}
 
 	//0xA00000-0xA0FFFF: Z80 bus window
 	if(address >= 0xA00000 && address <= 0xA0FFFF) {
-		//Z80 RAM (0xA00000-0xA01FFF) is ALWAYS accessible by M68K regardless
-		//of bus state — on real hardware, M68K can read/write Z80 RAM at any
-		//time. SGDK's XGM driver polls z80ram[0] without requesting the bus.
-		if(address <= 0xA01FFF) {
+		bool isZ80Ram = IsM68kZ80Ram(address);
+		if(!_busreqAck && _resetLine) {
+			// With the Z80 running, an ungranted RAM read sees the 68000 prefetch word.
+			return isZ80Ram ? _m68k->GetIrc() : 0xFFFF;
+		}
+		if(isZ80Ram) {
 			uint32_t offset = address & 0x1FFF;
 			uint8_t hi = upper ? _z80Ram[offset] : 0xFF;
-			uint8_t lo = lower ? _z80Ram[offset | 1] : 0xFF;
+			// A word read drives both lanes from the even byte of the 8-bit Z80 bus.
+			uint8_t lo = lower ? _z80Ram[upper ? offset : (offset | 1)] : 0xFF;
 			return ((uint16_t)hi << 8) | lo;
 		}
-		//Non-RAM accesses (YM2612, bank register) require bus ownership.
-		//Return open bus when Z80 is running AND bus not granted to M68K.
-		if(!_busreqAck && _resetLine) {
-			return 0xFFFF;
-		}
-		//0xA04000-0xA040FF: YM2612
-		if(address >= 0xA04000 && address <= 0xA040FF) {
-			uint8_t status = _ym2612->ReadStatus(_console->GetCpuMasterClock(CpuType::GenesisM68K));
+		if(IsYm2612Port(address)) {
+			//A word access selects the even port and mirrors the byte on both lanes.
+			uint8_t port = (address & 2) | (upper ? 0 : 1);
+			uint8_t status = _ym2612->ReadStatus(port, _console->GetCpuMasterClock(cpuType));
 			return ((uint16_t)status << 8) | status;
 		}
 		return 0xFFFF;
@@ -224,20 +281,7 @@ uint16_t GenesisMemoryManager::M68KRead(uint8_t upper, uint8_t lower, uint32_t a
 		if(!_vdpEnable[0] || !_vdpEnable[1]) {
 			return 0xFFFF;
 		}
-		//VDP data port: 0xC00000-0xC00003
-		if(address <= 0xC00003) {
-			return _vdp->ReadDataPort();
-		}
-		//VDP control port: 0xC00004-0xC00007
-		if(address <= 0xC00007) {
-			return _vdp->ReadControlPort();
-		}
-		//HV counter: 0xC00008-0xC0000B
-		if(address <= 0xC0000B) {
-			return _vdp->Read(address);
-		}
-		//Other VDP mirrors
-		return _vdp->Read(address);
+		return _vdp->Read(address, cpuType);
 	}
 
 	//0xE00000-0xFFFFFF: Work RAM (64KB, mirrored)
@@ -263,7 +307,7 @@ void GenesisMemoryManager::M68KWrite(uint8_t upper, uint8_t lower, uint32_t addr
 		//EEPROM access: SCL/SDA bits are driven from the configured bit
 		//positions of the word write, then the I2C state machine is
 		//advanced by one SCL/SDA sample. Takes priority over SRAM.
-		if(_useEeprom && _eeprom && address >= _sramStart && address < _sramStart + _sramSize) {
+		if(IsEepromAddress(address)) {
 			WriteEepromWord(data, upper, lower);
 			return;
 		}
@@ -276,31 +320,22 @@ void GenesisMemoryManager::M68KWrite(uint8_t upper, uint8_t lower, uint32_t addr
 
 	//0xA00000-0xA0FFFF: Z80 bus window
 	if(address >= 0xA00000 && address <= 0xA0FFFF) {
-		//Z80 RAM (0xA00000-0xA01FFF) is ALWAYS accessible by M68K regardless
-		//of bus state — on real hardware, M68K can read/write Z80 RAM at any
-		//time. SGDK's XGM driver writes command bytes without requesting the bus.
-		if(address <= 0xA01FFF) {
+		// While the Z80 is out of reset, the 68000 needs a grant to write this bus.
+		if(!_busreqAck && _resetLine) {
+			return;
+		}
+		if(IsM68kZ80Ram(address)) {
 			uint32_t offset = address & 0x1FFF;
-			//Word writes (upper=1 && lower=1) must write BOTH bytes.
-			//The old if/else only wrote the upper byte for word writes,
-			//silently dropping the lower byte.
 			if(upper) {
 				_z80Ram[offset] = (data >> 8) & 0xFF;
-			}
-			if(lower) {
+			} else if(lower) {
 				_z80Ram[offset | 1] = data & 0xFF;
 			}
 			return;
 		}
-		//Non-RAM accesses (YM2612, bank register) require bus ownership.
-		//Ignore the write when Z80 is running AND bus not granted to M68K.
-		if(!_busreqAck && _resetLine) {
-			return;
-		}
-		//0xA04000-0xA040FF: YM2612
 		//YM2612 is 8-bit peripheral: register select = (address & 2) | (upper ? 0 : 1)
 		//  bit 1 = port (0/1), bit 0 = address (0) vs data (1)
-		if(address >= 0xA04000 && address <= 0xA040FF) {
+		if(IsYm2612Port(address)) {
 			uint8_t reg = (address & 2) | (upper ? 0 : 1);
 			uint8_t byte = upper ? ((data >> 8) & 0xFF) : (data & 0xFF);
 			_ym2612->Write(reg, byte, _console->GetCpuMasterClock(cpuType));
@@ -319,7 +354,7 @@ void GenesisMemoryManager::M68KWrite(uint8_t upper, uint8_t lower, uint32_t addr
 		if(!_vdpEnable[0] || !_vdpEnable[1]) {
 			return;
 		}
-		_vdp->Write(address, data, _console->GetCpuMasterClock(cpuType));
+		_vdp->Write(address, data, cpuType);
 		return;
 	}
 
@@ -613,57 +648,35 @@ void GenesisMemoryManager::WriteSramWord(uint32_t address, uint16_t data, uint8_
 // EEPROM (M24C) bit-bang access
 // ============================================================================
 
-uint16_t GenesisMemoryManager::ReadEepromWord(uint16_t data, uint8_t upper, uint8_t lower)
+bool GenesisMemoryManager::IsEepromAddress(uint32_t address) const
 {
-	//Read the SDA bit from the EEPROM and place it at the configured bit
-	//position in the returned word. The upper nibble of the bit position
-	//(rsda >> 3) selects the byte: 0 = low byte (lower), 1 = high byte
-	//(upper). The rest of the word is left as-is (open bus, passed in as
-	//`data`). Reference: ares/md/cartridge/board/standard.cpp::read.
-	if(!_eeprom) {
-		return data;
+	return _eeprom && address >= _sramStart && address < _sramStart + _sramSize;
+}
+
+uint16_t GenesisMemoryManager::ReadEepromWord(uint8_t lower) const
+{
+	if(!lower || _eeprom->read()) {
+		return 0xFFFF;
 	}
-	bool sda = _eeprom->read();
-	if(upper && (_eepromRsda >> 3) == 1) {
-		if(sda) {
-			data |= (1 << _eepromRsda);
-		} else {
-			data &= ~(1 << _eepromRsda);
-		}
-	}
-	if(lower && (_eepromRsda >> 3) == 0) {
-		if(sda) {
-			data |= (1 << _eepromRsda);
-		} else {
-			data &= ~(1 << _eepromRsda);
-		}
-	}
-	return data;
+	//SDA pulls down D1 on Acclaim 16M or D0 on the other boards.
+	return _eepromBoard == GenesisEepromBoard::Acclaim16M ? 0xFFFD : 0xFFFE;
 }
 
 void GenesisMemoryManager::WriteEepromWord(uint16_t data, uint8_t upper, uint8_t lower)
 {
-	//Drive SCL and SDA from the configured bit positions of the written
-	//word, then advance the I2C state machine by one sample. The upper
-	//nibble of each bit position (>>3) selects the byte: 0 = low, 1 = high.
-	//Special case: wscl == 8 selects the 32Mbit Acclaim mapper where a
-	//word write toggles eepromEnable (not implemented here).
-	//Reference: ares/md/cartridge/board/standard.cpp::write.
-	if(!_eeprom) {
+	bool splitLanes = _eepromBoard == GenesisEepromBoard::Acclaim32M;
+	if(splitLanes && upper && lower) {
+		//An Acclaim 32M word write selects reads. Byte writes always drive the chip.
+		_eepromReadEnabled = (data & 1) == 0;
 		return;
 	}
-	if(_eepromWscl == 8 && upper && lower) {
-		//32Mbit Acclaim mapper: control via word write. Not implemented;
-		//EEPROM is always enabled in our default config.
-		return;
-	}
-	bool writeClock = _eepromIgnoresWriteStrobes || (_eepromWscl < 8 ? lower : upper);
-	bool writeData = _eepromIgnoresWriteStrobes || (_eepromWsda < 8 ? lower : upper);
+	bool writeData = lower || _eepromBoard == GenesisEepromBoard::Acclaim16M;
+	bool writeClock = splitLanes ? upper != 0 : writeData;
 	if(!writeClock && !writeData) {
 		return;
 	}
-	_eeprom->clock = writeClock ? ((data >> _eepromWscl) & 1) != 0 : _eeprom->clock();
-	_eeprom->data = writeData ? ((data >> _eepromWsda) & 1) != 0 : _eeprom->data();
+	_eeprom->clock = writeClock ? (data & (splitLanes ? 0x0100 : 0x0002)) != 0 : _eeprom->clock();
+	_eeprom->data = writeData ? (data & 1) != 0 : _eeprom->data();
 	_eeprom->write();
 }
 
@@ -678,9 +691,9 @@ uint8_t GenesisMemoryManager::Z80Read(uint16_t address)
 		return _z80Ram[address & 0x1FFF];
 	}
 
-	//0x4000-0x5FFF: YM2612 — reading any address returns the status byte
+	//0x4000-0x5FFF: YM2612, mirrored every four bytes.
 	if(address >= 0x4000 && address <= 0x5FFF) {
-		return _ym2612->ReadStatus(_console->GetCpuMasterClock(CpuType::GenesisZ80));
+		return _ym2612->ReadStatus(address & 3, _console->GetCpuMasterClock(CpuType::GenesisZ80));
 	}
 
 	//0x6000-0x60FF: Bank register
@@ -749,6 +762,9 @@ void GenesisMemoryManager::Z80Write(uint16_t address, uint8_t data)
 
 uint8_t GenesisMemoryManager::Z80ReadExternal(uint32_t m68kAddress)
 {
+	bool vdpAccess = IsZ80VdpPort(m68kAddress);
+	_console->WaitForZ80MainBus(vdpAccess);
+
 	//Z80 cannot read M68K RAM — returns open bus
 	if(m68kAddress >= 0xE00000 && m68kAddress <= 0xFFFFFF) {
 		return 0xFF;
@@ -759,14 +775,14 @@ uint8_t GenesisMemoryManager::Z80ReadExternal(uint32_t m68kAddress)
 	bool accessible =
 		(m68kAddress < 0xA00000) ||
 		(m68kAddress >= 0xA10000 && m68kAddress <= 0xA1FFFF) ||
-		(m68kAddress >= 0xC00000 && m68kAddress <= 0xC000FF);
+		vdpAccess;
 
 	if(!accessible) {
 		return 0xFF;
 	}
 
 	//Perform a word read on the M68K bus and return the appropriate byte
-	uint16_t word = M68KRead(1, 1, m68kAddress & ~1);
+	uint16_t word = M68KRead(1, 1, m68kAddress & ~1, CpuType::GenesisZ80);
 	if(m68kAddress & 1) {
 		return word & 0xFF; //odd address = low byte
 	} else {
@@ -776,11 +792,13 @@ uint8_t GenesisMemoryManager::Z80ReadExternal(uint32_t m68kAddress)
 
 void GenesisMemoryManager::Z80WriteExternal(uint32_t m68kAddress, uint8_t data)
 {
+	_console->WaitForZ80MainBus(false);
+
 	//Z80 can write to: ROM area (for SRAM), I/O, VDP, M68K RAM
 	bool accessible =
 		(m68kAddress < 0xA00000) ||
 		(m68kAddress >= 0xA10000 && m68kAddress <= 0xA1FFFF) ||
-		(m68kAddress >= 0xC00000 && m68kAddress <= 0xC000FF) ||
+		IsZ80VdpPort(m68kAddress) ||
 		(m68kAddress >= 0xE00000 && m68kAddress <= 0xFFFFFF);
 
 	if(!accessible) {
@@ -841,8 +859,8 @@ uint16_t GenesisMemoryManager::DmaRead(uint32_t address)
 		//EEPROM region — DMA reads return the SDA bit (read() is const,
 		//no side effects on the I2C state machine). Games don't normally
 		//DMA from the EEPROM address, but this matches M68KRead behavior.
-		if(_useEeprom && _eeprom && address >= _sramStart && address < _sramStart + _sramSize) {
-			return ReadEepromWord(0xFFFF, 1, 1);
+		if(_eepromReadEnabled && IsEepromAddress(address)) {
+			return ReadEepromWord(1);
 		}
 		//SRAM region (only when enabled; ares checks sramAddr range first).
 		if(address >= _sramStart && address < GetSramEnd() && _sram && _sramEnable) {
@@ -892,20 +910,17 @@ bool GenesisMemoryManager::PollM68KInterruptsBool()
 	//Vblank IRQ (level 6) — highest priority, check first
 	if(_vdp->GetVblankIrq()) {
 		if(6 > ipl) {
-			_vdp->AcknowledgeIrq(6);
 			_m68k->Interrupt(GenesisM68K::VLevel6, 6);
 			return true;
 		}
 	}
 	//Hblank IRQ (level 4)
 	if(_vdp->GetHblankIrq() && 4 > ipl) {
-		_vdp->AcknowledgeIrq(4);
 		_m68k->Interrupt(GenesisM68K::VLevel4, 4);
 		return true;
 	}
 	//External IRQ (level 2) — lightgun etc, rarely used
 	if(_vdp->GetExternalIrq() && 2 > ipl) {
-		_vdp->AcknowledgeIrq(2);
 		_m68k->Interrupt(GenesisM68K::VLevel2, 2);
 		return true;
 	}
@@ -920,7 +935,7 @@ void GenesisMemoryManager::LoadBattery()
 {
 	//EEPROM: load the M24C memory array (size() bytes) from the .sav file.
 	//Matches ares Interface::save which writes m24c.memory of m24c.size() bytes.
-	if(_useEeprom && _eeprom && _eeprom->size() > 0) {
+	if(_eeprom) {
 		_emu->GetBatteryManager()->LoadBattery(".sav", _eeprom->memory, _eeprom->size());
 		return;
 	}
@@ -934,7 +949,7 @@ void GenesisMemoryManager::SaveBattery()
 {
 	//EEPROM: only write if the memory array has changed since load,
 	//matching the SRAM change-detection optimization.
-	if(_useEeprom && _eeprom && _eeprom->size() > 0) {
+	if(_eeprom) {
 		uint32_t eepromSize = _eeprom->size();
 		bool changed = (_originalEeprom && memcmp(_eeprom->memory, _originalEeprom, eepromSize) != 0);
 		if(changed) {
@@ -972,7 +987,7 @@ AddressInfo GenesisMemoryManager::GetAbsoluteAddress(uint32_t addr, CpuType cpuT
 
 	addr &= 0xFFFFFF;
 	if(addr < 0x400000) {
-		if((!_romEnable && _tmssEnable) || (_useEeprom && addr >= _sramStart && addr < GetSramEnd())) {
+		if((!_romEnable && _tmssEnable) || ((forWrite || _eepromReadEnabled) && IsEepromAddress(addr))) {
 			return { -1, MemoryType::None };
 		}
 		if(_sram && _sramEnable && addr >= _sramStart && addr < GetSramEnd()) {
@@ -988,7 +1003,7 @@ AddressInfo GenesisMemoryManager::GetAbsoluteAddress(uint32_t addr, CpuType cpuT
 		}
 	} else if(addr >= 0xE00000) {
 		return { (int32_t)(addr & 0xFFFF), MemoryType::GenesisM68KRam };
-	} else if(addr >= 0xA00000 && addr < 0xA02000) {
+	} else if(IsM68kZ80Ram(addr)) {
 		return { (int32_t)(addr & 0x1FFF), MemoryType::GenesisZ80Ram };
 	}
 
@@ -1068,7 +1083,7 @@ uint8_t GenesisMemoryManager::M68KDebugRead(uint32_t address)
 		//via I2C bit-banging, so a debug read can't return a meaningful
 		//byte (the SDA bit is the only readable value, and reading it
 		//here would not advance the state machine).
-		if(_useEeprom && address >= _sramStart && address < _sramStart + _sramSize) {
+		if(_eepromReadEnabled && IsEepromAddress(address)) {
 			return 0xFF;
 		}
 		if(address >= _sramStart && address < GetSramEnd() && _sram && _sramEnable) {
@@ -1082,8 +1097,7 @@ uint8_t GenesisMemoryManager::M68KDebugRead(uint32_t address)
 		return (_romEnable || !_tmssEnable) && offset < _romSize ? _rom[offset] : 0xFF;
 	}
 
-	//0xA00000-0xA01FFF: Z80 RAM
-	if(address >= 0xA00000 && address <= 0xA01FFF) {
+	if(IsM68kZ80Ram(address)) {
 		return _z80Ram[address & 0x1FFF];
 	}
 
@@ -1112,7 +1126,7 @@ uint8_t GenesisMemoryManager::Z80DebugRead(uint16_t address)
 		bool accessible =
 			(m68kAddr < 0xA00000) ||
 			(m68kAddr >= 0xA10000 && m68kAddr <= 0xA1FFFF) ||
-			(m68kAddr >= 0xC00000 && m68kAddr <= 0xC000FF);
+			IsZ80VdpPort(m68kAddr);
 		if(!accessible) {
 			return 0xFF;
 		}
@@ -1133,7 +1147,7 @@ void GenesisMemoryManager::M68KDebugWrite(uint32_t address, uint8_t value)
 		//accessed via I2C bit-banging; a direct byte write would
 		//corrupt the I2C state. Use the memory viewer to edit EEPROM
 		//bytes directly via the GenesisCartridgeRam registration.
-		if(_useEeprom && address >= _sramStart && address < _sramStart + _sramSize) {
+		if(IsEepromAddress(address)) {
 			return;
 		}
 		if(address >= _sramStart && address < GetSramEnd() && _sram && _sramEnable && _sramWritable) {
@@ -1146,8 +1160,7 @@ void GenesisMemoryManager::M68KDebugWrite(uint32_t address, uint8_t value)
 		return;
 	}
 
-	//0xA00000-0xA01FFF: Z80 RAM
-	if(address >= 0xA00000 && address <= 0xA01FFF) {
+	if(IsM68kZ80Ram(address)) {
 		_z80Ram[address & 0x1FFF] = value;
 		return;
 	}
@@ -1173,7 +1186,7 @@ void GenesisMemoryManager::Z80DebugWrite(uint16_t address, uint8_t value)
 		bool accessible =
 			(m68kAddr < 0xA00000) ||
 			(m68kAddr >= 0xA10000 && m68kAddr <= 0xA1FFFF) ||
-			(m68kAddr >= 0xC00000 && m68kAddr <= 0xC000FF) ||
+			IsZ80VdpPort(m68kAddr) ||
 			(m68kAddr >= 0xE00000 && m68kAddr <= 0xFFFFFF);
 		if(accessible) {
 			M68KDebugWrite(m68kAddr, value);
@@ -1200,6 +1213,12 @@ void GenesisMemoryManager::Serialize(Serializer& s)
 	SV(_resetLine);
 	SV(_sramEnable);
 	SV(_sramWritable);
+	if(_eepromBoard == GenesisEepromBoard::Acclaim32M) {
+		if(!s.IsSaving() && s.GetFormat() != SerializeFormat::Map) {
+			_eepromReadEnabled = false;
+		}
+		SV(_eepromReadEnabled);
+	}
 	SV(_romEnable);
 	SV(_vdpEnable[0]);
 	SV(_vdpEnable[1]);
