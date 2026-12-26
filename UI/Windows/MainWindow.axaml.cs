@@ -45,6 +45,7 @@ namespace Mesen.Windows
 		private bool _testModeEnabled;
 		private bool _needCloseValidation = true;
 		private bool _isClosing = false;
+		private bool _openFilePending;
 
 		private bool _preventFullscreenToggle = false;
 
@@ -212,6 +213,55 @@ namespace Mesen.Windows
 			Dispatcher.UIThread.Post(() => {
 				CloseEmu(true);
 			});
+		}
+
+		internal void OpenFile()
+		{
+			if(_isClosing || _openFilePending) {
+				return;
+			}
+
+			_openFilePending = true;
+			// Let the menu close and restore focus before showing the native picker.
+			Dispatcher.UIThread.Post(ShowOpenFileDialog, DispatcherPriority.Input);
+		}
+
+		private async void ShowOpenFileDialog()
+		{
+			try {
+				string? initialFolder = await GetInitialGameFolderAsync();
+				if(_isClosing) {
+					return;
+				}
+
+				string? filename = await FileDialogHelper.OpenFile(initialFolder, this, FileDialogHelper.RomExt);
+				if(filename != null && !_isClosing) {
+					LoadRomHelper.LoadFile(filename);
+				}
+			} catch(Exception ex) {
+				await MesenMsgBox.ShowException(ex);
+			} finally {
+				_openFilePending = false;
+			}
+		}
+
+		private static async Task<string?> GetInitialGameFolderAsync()
+		{
+			PreferencesConfig preferences = ConfigManager.Config.Preferences;
+			string? preferred = preferences.OverrideGameFolder ? preferences.GameFolder : null;
+			string? recent = ConfigManager.Config.RecentFiles.Items.FirstOrDefault()?.RomFile.Folder;
+			if(string.IsNullOrEmpty(preferred) && string.IsNullOrEmpty(recent)) {
+				return null;
+			}
+
+			// A disconnected drive can block directory checks. The starting folder is optional.
+			try {
+				string?[] folders = { preferred, recent };
+				Task<string?> lookup = Task.Run(() => folders.FirstOrDefault(Directory.Exists));
+				return await lookup.WaitAsync(TimeSpan.FromSeconds(1));
+			} catch(TimeoutException) {
+				return null;
+			}
 		}
 
 		private void OnDrop(object? sender, DragEventArgs e)

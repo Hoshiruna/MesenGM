@@ -145,20 +145,30 @@ void N64Console::RunFrame()
 		return;
 	}
 	_masterClock += clocks;
-	_frameCount++;
 
 	if(_emu) {
 		if(_frame.InputPolled) {
 			_controlManager->SetInputReadFlag();
 		}
-		_emu->GetSoundMixer()->PlayAudioBuffer(_frame.Audio.data(), static_cast<uint32_t>(_frame.Audio.size() / 2), N64Frame::AudioRate);
-		double scale = static_cast<double>(N64Video::Width) / _frame.Video.OutputWidth;
-		RenderedFrame frame(_frame.Video.Pixels.data(), _frame.Video.OutputWidth, _frame.Video.Height, scale, _frameCount, _controlManager->GetPortStates());
-		// Decode synchronously because the next field reuses this buffer.
-		_emu->GetVideoDecoder()->UpdateFrame(frame, true, false);
-		_emu->GetNotificationManager()->SendNotification(ConsoleNotificationType::PpuFrameDone);
+		// Let GPU readback overlap the frame limiter's wait before presenting this field.
 		_emu->ProcessEndOfFrame();
 	}
+	PresentFrame();
+}
+
+void N64Console::PresentFrame()
+{
+	_platform.Present(_frame.Video);
+	_frameCount++;
+	if(!_emu) {
+		return;
+	}
+	_emu->GetSoundMixer()->PlayAudioBuffer(_frame.Audio.data(), static_cast<uint32_t>(_frame.Audio.size() / 2), N64Frame::AudioRate);
+	double scale = static_cast<double>(N64Video::Width) / _frame.Video.OutputWidth;
+	RenderedFrame frame(_frame.Video.Pixels.data(), _frame.Video.OutputWidth, _frame.Video.Height, scale, _frameCount, _controlManager->GetPortStates());
+	// Finish decoding before returning the buffer to the reader.
+	_emu->GetVideoDecoder()->UpdateFrame(frame, true, false);
+	_emu->GetNotificationManager()->SendNotification(ConsoleNotificationType::PpuFrameDone);
 }
 
 PpuFrameInfo N64Console::GetPpuFrame()

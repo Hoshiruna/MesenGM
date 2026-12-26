@@ -24,6 +24,7 @@ private:
 	uint32_t _frameCount = 0;
 
 	void ClearSessionInfo();
+	void PresentFrame();
 
 public:
 	explicit N64Console(Emulator* emu = nullptr, bool useVulkan = true);

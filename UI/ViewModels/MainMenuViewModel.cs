@@ -95,7 +95,10 @@ namespace Mesen.ViewModels
 		private void InitFileMenu(MainWindow wnd)
 		{
 			FileMenuItems = new List<object>() {
-				new MainMenuAction(EmulatorShortcut.OpenFile) { ActionType = ActionType.Open },
+				new MainMenuAction(EmulatorShortcut.OpenFile) {
+					ActionType = ActionType.Open,
+					OnClick = wnd.OpenFile
+				},
 				new ContextMenuSeparator(),
 				new MainMenuAction() {
 					ActionType = ActionType.SaveState,

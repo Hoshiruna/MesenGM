@@ -3,6 +3,11 @@
 
 namespace
 {
+	uint32_t ToArgb(const uint8_t* rgba)
+	{
+		return 0xFF000000 | (rgba[0] << 16) | (rgba[1] << 8) | rgba[2];
+	}
+
 	uint32_t Expand5(uint32_t value)
 	{
 		value &= 31;
@@ -41,9 +46,17 @@ void N64Video::UpdateRgba(const uint8_t* rgba, uint32_t width, uint32_t height)
 	for(uint32_t y = 0; y < Height; y++) {
 		const uint8_t* row = rgba + (y * height / Height) * width * 4;
 		uint32_t* output = Pixels.data() + y * OutputWidth;
-		for(uint32_t x = 0; x < OutputWidth; x++) {
-			const uint8_t* pixel = row + (x * width / OutputWidth) * 4;
-			output[x] = 0xFF000000 | (pixel[0] << 16) | (pixel[1] << 8) | pixel[2];
+		// Native and upscaled VI images use a 1:1 or 2:1 horizontal stride.
+		// Keep nearest-neighbor sampling without a division per output pixel.
+		if(width == OutputWidth || width == OutputWidth * 2) {
+			const uint32_t stride = width == OutputWidth ? 4 : 8;
+			for(uint32_t x = 0; x < OutputWidth; x++) {
+				output[x] = ToArgb(row + x * stride);
+			}
+		} else {
+			for(uint32_t x = 0; x < OutputWidth; x++) {
+				output[x] = ToArgb(row + (x * width / OutputWidth) * 4);
+			}
 		}
 	}
 }
