@@ -32,6 +32,7 @@ namespace Mesen.Views
 					ControllerType.PceController => new PceControllerView(),
 					ControllerType.PceAvenuePad6 => new PceAvenuePad6View(),
 					ControllerType.SmsController => new SmsControllerView(),
+					ControllerType.N64Controller => new N64ControllerView(),
 					ControllerType.GenesisController => new GenesisController3ButtonsView(),
 					ControllerType.GenesisController6Buttons => new GenesisController6ButtonsView(),
 					ControllerType.WsController => new WsControllerView(),

@@ -35,6 +35,9 @@
 #include "PCE/PceConsole.h"
 #include "SMS/SmsConsole.h"
 #include "Genesis/GenesisConsole.h"
+#if defined(_WIN32) && defined(_M_X64)
+	#include "N64/N64Console.h"
+#endif
 #include "GBA/GbaConsole.h"
 #include "WS/WsConsole.h"
 #include "Debugger/Debugger.h"
@@ -163,7 +166,7 @@ void Emulator::Run()
 	_lastFrameTimer.Reset();
 
 	while(!_stopFlag) {
-		bool useRunAhead = _settings->GetEmulationConfig().RunAheadFrames > 0 && !_debugger && !_audioPlayerHud && !_rewindManager->IsRewinding() && _settings->GetEmulationSpeed() > 0 && _settings->GetEmulationSpeed() <= 100;
+		bool useRunAhead = SupportsSaveStates() && _settings->GetEmulationConfig().RunAheadFrames > 0 && !_debugger && !_audioPlayerHud && !_rewindManager->IsRewinding() && _settings->GetEmulationSpeed() > 0 && _settings->GetEmulationSpeed() <= 100;
 		if(useRunAhead) {
 			RunFrameWithRunAhead();
 		} else {
@@ -173,7 +176,9 @@ void Emulator::Run()
 			ProcessSystemActions();
 		}
 
-		ProcessAutoSaveState();
+		if(SupportsSaveStates()) {
+			ProcessAutoSaveState();
+		}
 
 		WaitForLock();
 
@@ -328,7 +333,7 @@ void Emulator::Stop(bool sendNotification, bool preventRecentGameSave, bool save
 		SaveBattery();
 	}
 
-	if(!preventRecentGameSave && _console && !_settings->GetPreferences().DisableGameSelectionScreen && !_audioPlayerHud) {
+	if(!preventRecentGameSave && _console && SupportsSaveStates() && !_settings->GetPreferences().DisableGameSelectionScreen && !_audioPlayerHud) {
 		RomInfo romInfo = GetRomInfo();
 		_saveStateManager->SaveRecentGame(romInfo.RomFile.GetFileName(), romInfo.RomFile, romInfo.PatchFile);
 	}
@@ -384,6 +389,8 @@ void Emulator::ReloadRom(bool forPowerCycle)
 	std::optional<ConsoleType> forcedConsoleType;
 	if(info.Format == RomFormat::Genesis) {
 		forcedConsoleType = ConsoleType::Genesis;
+	} else if(info.Format == RomFormat::N64) {
+		forcedConsoleType = ConsoleType::N64;
 	}
 	if(!LoadRom((string)info.RomFile, (string)info.PatchFile, !forPowerCycle, forPowerCycle, forcedConsoleType)) {
 		if(forPowerCycle) {
@@ -619,6 +626,9 @@ void Emulator::TryLoadRom(VirtualFile& romFile, LoadRomResult& result, unique_pt
 	TryLoadRom<GbaConsole>(romFile, result, console, useFileSignature);
 	TryLoadRom<WsConsole>(romFile, result, console, useFileSignature);
 	TryLoadRom<GenesisConsole>(romFile, result, console, useFileSignature);
+#if defined(_WIN32) && defined(_M_X64)
+	TryLoadRom<N64Console>(romFile, result, console, useFileSignature);
+#endif
 	if(useFileSignature && result == LoadRomResult::UnknownType && romFile.GetFileExtension() == ".bin" && GenesisConsole::HasBinRomHeader(romFile)) {
 		TryLoadRom<GenesisConsole>(romFile, result, console, false, true);
 	}
@@ -635,6 +645,9 @@ void Emulator::TryLoadRom(VirtualFile& romFile, LoadRomResult& result, unique_pt
 		case ConsoleType::Gba: TryLoadRom<GbaConsole>(romFile, result, console, false, true); break;
 		case ConsoleType::Ws: TryLoadRom<WsConsole>(romFile, result, console, false, true); break;
 		case ConsoleType::Genesis: TryLoadRom<GenesisConsole>(romFile, result, console, false, true); break;
+#if defined(_WIN32) && defined(_M_X64)
+		case ConsoleType::N64: TryLoadRom<N64Console>(romFile, result, console, false, true); break;
+#endif
 	}
 }
 
@@ -729,6 +742,11 @@ IConsole* Emulator::GetConsoleUnsafe()
 ConsoleType Emulator::GetConsoleType()
 {
 	return _consoleType;
+}
+
+bool Emulator::SupportsSaveStates() const
+{
+	return _consoleType != ConsoleType::N64;
 }
 
 vector<CpuType> Emulator::GetCpuTypes()
@@ -1159,6 +1177,9 @@ void Emulator::ResetDebugger(bool startDebugger)
 
 void Emulator::InitDebugger()
 {
+	if(_consoleType == ConsoleType::N64) {
+		return;
+	}
 	if(!_debugger) {
 		//Lock to make sure we don't try to start debuggers in 2 separate threads at once
 		auto lock = _debuggerLock.AcquireSafe();

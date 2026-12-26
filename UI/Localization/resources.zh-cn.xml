@@ -19,6 +19,62 @@
 			<Control ID="mnuHelp">帮助(_H)</Control>
 		</Form>
 
+		<Form ID="InputComboBox">
+			<Control ID="btnSetup">设置</Control>
+		</Form>
+
+		<Form ID="ControllerConfigWindow">
+			<Control ID="Title">手柄设置</Control>
+			<Control ID="lblHint">每个按键最多可绑定四个键盘按键或手柄按钮，四组映射同时生效。</Control>
+			<Control ID="btnSetDefaultBindings">恢复默认按键</Control>
+			<Control ID="btnClear">清空本组按键</Control>
+			<Control ID="tpgSet1">第 1 组</Control>
+			<Control ID="tpgSet2">第 2 组</Control>
+			<Control ID="tpgSet3">第 3 组</Control>
+			<Control ID="tpgSet4">第 4 组</Control>
+			<Control ID="lblTurboSpeed">连发速度</Control>
+			<Control ID="lblTurboFast">快</Control>
+			<Control ID="lblTurboSlow">慢</Control>
+			<Control ID="btnSelectPreset">选择预设…</Control>
+			<Control ID="mnuKeyboard">键盘</Control>
+			<Control ID="mnuWasdLayout">WASD 布局</Control>
+			<Control ID="mnuArrowLayout">方向键布局</Control>
+			<Control ID="mnuXboxController">Xbox 手柄</Control>
+			<Control ID="mnuXboxLayout1">手柄 1</Control>
+			<Control ID="mnuXboxLayout1AltA">手柄 1（A+B 布局）</Control>
+			<Control ID="mnuXboxLayout1AltB">手柄 1（X+A 布局）</Control>
+			<Control ID="mnuXboxLayout2">手柄 2</Control>
+			<Control ID="mnuXboxLayout2AltA">手柄 2（A+B 布局）</Control>
+			<Control ID="mnuXboxLayout2AltB">手柄 2（X+A 布局）</Control>
+			<Control ID="mnuPs4Controller">PS4 手柄</Control>
+			<Control ID="mnuPs4Layout1">手柄 1</Control>
+			<Control ID="mnuPs4Layout1AltA">手柄 1（X+O 布局）</Control>
+			<Control ID="mnuPs4Layout1AltB">手柄 1（X+方块 布局）</Control>
+			<Control ID="mnuPs4Layout2">手柄 2</Control>
+			<Control ID="mnuPs4Layout2AltA">手柄 2（X+O 布局）</Control>
+			<Control ID="mnuPs4Layout2AltB">手柄 2（X+方块 布局）</Control>
+			<Control ID="btnOK">确定</Control>
+			<Control ID="btnCancel">取消</Control>
+		</Form>
+
+		<Form ID="N64ConfigView">
+			<Control ID="tpgInput">按键</Control>
+			<Control ID="tpgVideo">视频</Control>
+			<Control ID="grpControllers">控制器</Control>
+			<Control ID="lblController1">一号口</Control>
+			<Control ID="lblBindings">点击“设置”修改按键，四组映射同时生效。使用手柄时，依次推动摇杆绑定四个方向，即可保留模拟输入。</Control>
+			<Control ID="grpRendering">Vulkan 渲染</Control>
+			<Control ID="btnNative">原机（1×）</Control>
+			<Control ID="btnHd">高清（4×）</Control>
+			<Control ID="lblResolution">内部渲染分辨率</Control>
+			<Control ID="lblReload">修改倍率后请重新载入游戏。倍率越高，占用的显存越多。</Control>
+			<Control ID="grpVi">视频接口（VI）滤镜</Control>
+			<Control ID="chkAntiAliasing">抗锯齿</Control>
+			<Control ID="chkBilinear">双线性插值</Control>
+			<Control ID="chkDivot">凹点滤波（Divot）</Control>
+			<Control ID="chkDither">去抖色</Control>
+		</Form>
+
 		<Form ID="GenesisConfigView">
 			<Control ID="tpgGeneral">常规</Control>
 			<Control ID="tpgAudio">音频</Control>
@@ -52,6 +108,7 @@
 			<Control ID="tabPcEngine">PC Engine</Control>
 			<Control ID="tabSms">SMS</Control>
 			<Control ID="tabGenesis">Mega Drive</Control>
+			<Control ID="tabN64">Nintendo 64</Control>
 			<Control ID="tabWs">WonderSwan</Control>
 			<Control ID="tabOtherConsoles">其他系统</Control>
 			<Control ID="tabPreferences">首选项</Control>
@@ -70,6 +127,7 @@
 			<Control ID="lblPcEngine">PC Engine</Control>
 			<Control ID="lblSms">SMS</Control>
 			<Control ID="lblGenesis">Mega Drive</Control>
+			<Control ID="lblN64">Nintendo 64</Control>
 			<Control ID="lblWs">WonderSwan</Control>
 		</Form>
 
@@ -308,11 +366,39 @@
 	</Messages>
 
 	<Enums>
+		<Enum ID="N64ResolutionScale">
+			<Value ID="Native">1×（原生）</Value>
+			<Value ID="Double">2×</Value>
+			<Value ID="Quadruple">4×</Value>
+			<Value ID="Octuple">8×</Value>
+		</Enum>
+		<Enum ID="N64Button">
+			<Value ID="A">A</Value>
+			<Value ID="B">B</Value>
+			<Value ID="Z">Z</Value>
+			<Value ID="Start">开始</Value>
+			<Value ID="L">L</Value>
+			<Value ID="R">R</Value>
+			<Value ID="Up">十字键 上</Value>
+			<Value ID="CUp">C 键 上</Value>
+			<Value ID="StickUp">摇杆 上</Value>
+			<Value ID="Down">十字键 下</Value>
+			<Value ID="CDown">C 键 下</Value>
+			<Value ID="StickDown">摇杆 下</Value>
+			<Value ID="Left">十字键 左</Value>
+			<Value ID="CLeft">C 键 左</Value>
+			<Value ID="StickLeft">摇杆 左</Value>
+			<Value ID="Right">十字键 右</Value>
+			<Value ID="CRight">C 键 右</Value>
+			<Value ID="StickRight">摇杆 右</Value>
+		</Enum>
 		<Enum ID="ControllerType">
+			<Value ID="N64Controller">Nintendo 64 手柄</Value>
 			<Value ID="GenesisController">Mega Drive 三键手柄</Value>
 			<Value ID="GenesisController6Buttons">Mega Drive 六键手柄</Value>
 		</Enum>
 		<Enum ID="ActionType">
+			<Value ID="N64">Nintendo 64</Value>
 			<Value ID="Genesis">Mega Drive</Value>
 			<Value ID="OpenMcpServer">MCP 服务器</Value>
 		</Enum>

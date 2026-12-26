@@ -1581,7 +1581,8 @@ namespace Mesen.Interop
 		Gba,
 		Ws,
 		GenesisM68K,
-		GenesisZ80
+		GenesisZ80,
+		Vr4300
 	}
 
 	public enum StepType

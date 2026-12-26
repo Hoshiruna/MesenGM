@@ -75,6 +75,11 @@ extern "C"
 		_emu->GetSettings()->SetWsConfig(config);
 	}
 
+	DllExport void __stdcall SetN64Config(N64Config config)
+	{
+		_emu->GetSettings()->SetN64Config(config);
+	}
+
 	DllExport void __stdcall SetGenesisConfig(GenesisConfig config)
 	{
 		_emu->GetSettings()->SetGenesisConfig(config);

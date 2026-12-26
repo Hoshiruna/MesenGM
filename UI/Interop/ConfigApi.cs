@@ -30,6 +30,7 @@ namespace Mesen.Interop
 		[DllImport(DllPath)] public static extern void SetCvConfig(InteropCvConfig config);
 		[DllImport(DllPath)] public static extern void SetWsConfig(InteropWsConfig config);
 		[DllImport(DllPath)] public static extern void SetGenesisConfig(InteropGenesisConfig config);
+		[DllImport(DllPath)] public static extern void SetN64Config(InteropN64Config config);
 
 		[DllImport(DllPath)] public static extern void SetGameConfig(InteropGameConfig config);
 

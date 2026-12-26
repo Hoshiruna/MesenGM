@@ -78,12 +78,19 @@ void SaveStateManager::GetSaveStateHeader(ostream& stream)
 
 void SaveStateManager::SaveState(ostream& stream)
 {
+	if(!_emu->SupportsSaveStates()) {
+		stream.setstate(ios::failbit);
+		return;
+	}
 	GetSaveStateHeader(stream);
 	_emu->Serialize(stream, false);
 }
 
 bool SaveStateManager::SaveState(string filepath, bool showSuccessMessage)
 {
+	if(!_emu->SupportsSaveStates()) {
+		return false;
+	}
 	ofstream file(filepath, ios::out | ios::binary);
 
 	if(file) {
@@ -154,8 +161,7 @@ bool SaveStateManager::GetVideoData(vector<uint8_t>& out, RenderedFrame& frame, 
 
 bool SaveStateManager::LoadState(istream& stream)
 {
-	if(!_emu->IsRunning()) {
-		//Can't load a state if no game is running
+	if(!_emu->IsRunning() || !_emu->SupportsSaveStates()) {
 		return false;
 	} else if(_emu->GetGameClient()->Connected()) {
 		MessageManager::DisplayMessage("Netplay", "NetplayNotAllowed");

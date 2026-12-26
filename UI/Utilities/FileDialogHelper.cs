@@ -52,21 +52,25 @@ namespace Mesen.Utilities
 				List<FilePickerFileType> filter = new List<FilePickerFileType>();
 				foreach(string ext in extensions) {
 					if(ext == FileDialogHelper.RomExt) {
-						filter.Add(new FilePickerFileType("All supported files") {
-							Patterns = new List<string>() {
-								"*.sfc", "*.fig", "*.smc", "*.bs", "*.st", "*.spc",
-								"*.nes", "*.fds", "*.qd", "*.unif", "*.unf", "*.studybox", "*.nsf", "*.nsfe",
-								"*.gb", "*.gbc", "*.gbx", "*.gbs",
-								"*.pce", "*.sgx", "*.cue", "*.hes",
-								"*.sms", "*.gg", "*.sg", "*.col",
-								"*.md", "*.gen", "*.smd",
-								"*.gba",
-								"*.ws", "*.wsc", "*.pc2",
-								"*.bin",
-								"*.zip", "*.7z",
-								"*.ips", "*.bps"
-							}
-						});
+						List<string> patterns = new() {
+							"*.sfc", "*.fig", "*.smc", "*.bs", "*.st", "*.spc",
+							"*.nes", "*.fds", "*.qd", "*.unif", "*.unf", "*.studybox", "*.nsf", "*.nsfe",
+							"*.gb", "*.gbc", "*.gbx", "*.gbs",
+							"*.pce", "*.sgx", "*.cue", "*.hes",
+							"*.sms", "*.gg", "*.sg", "*.col",
+							"*.md", "*.gen", "*.smd",
+							"*.gba",
+							"*.ws", "*.wsc", "*.pc2",
+							"*.bin",
+							"*.zip", "*.7z",
+							"*.ips", "*.bps"
+						};
+						filter.Add(new FilePickerFileType("All supported files") { Patterns = patterns });
+						if(FolderHelper.SupportsN64) {
+							string[] n64Patterns = Array.ConvertAll(FolderHelper.N64Extensions, extension => "*" + extension);
+							patterns.AddRange(n64Patterns);
+							filter.Add(new FilePickerFileType("Nintendo 64 ROM files (experimental)") { Patterns = n64Patterns });
+						}
 						filter.Add(new FilePickerFileType("SNES ROM files") { Patterns = new List<string>() { "*.sfc", "*.fig", "*.smc", "*.bs", "*.st", "*.spc" } });
 						filter.Add(new FilePickerFileType("NES ROM files") { Patterns = new List<string>() { "*.nes", "*.fds", "*.qd", "*.unif", "*.unf", "*.studybox", "*.nsf", "*.nsfe" } });
 						filter.Add(new FilePickerFileType("GB ROM files") { Patterns = new List<string>() { "*.gb", "*.gbc", "*.gbx", "*.gbs" } });

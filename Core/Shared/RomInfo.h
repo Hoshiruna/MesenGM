@@ -33,6 +33,7 @@ enum class RomFormat
 
 	Ws,
 	Genesis,
+	N64,
 };
 
 struct DipSwitchInfo

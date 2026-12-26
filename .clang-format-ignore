@@ -1,6 +1,8 @@
 Windows/DirectXTK/*
 Lua/*
 SevenZip/*
+Core/N64/Graphics/N64LookupTables.h
+Core/N64/Graphics/Shaders/N64Shaders.h
 Linux/libevdev/*
 Linux/include/glad/*
 Linux/include/*
@@ -9,6 +11,7 @@ Utilities/HQX/*
 Utilities/KreedSaiEagle/*
 Utilities/NTSC/*
 Utilities/Scale2x/*
+Utilities/sljit/**
 Utilities/xBRZ/*
 Utilities/Audio/ymfm/*
 Utilities/Audio/blip_buf.*
@@ -16,6 +19,9 @@ Utilities/Audio/orfanidis_eq.*
 Utilities/Audio/stb_vorbis.*
 Utilities/Font/stb_truetype.h
 Utilities/magic_enum.hpp
+Utilities/Video/Granite/**
+Utilities/Video/Vulkan-Headers/**
+Utilities/Video/volk/**
 Utilities/Video/gif.h
 Utilities/Video/ZmbvCodec.*
 Utilities/Video/librashader*
@@ -23,6 +29,5 @@ Utilities/kissfft.h
 Utilities/miniz.*
 Utilities/spng.*
 Utilities/sha1.*
-
-
-
+Utilities/xxhash.h
+Utilities/sse2neon.h

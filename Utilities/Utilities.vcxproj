@@ -427,6 +427,140 @@
     <ClCompile Include="ZipReader.cpp" />
     <ClCompile Include="ZipWriter.cpp" />
   </ItemGroup>
+  <ItemGroup Condition="'$(Platform)'=='x64'">
+    <ClInclude Include="sljit\sljit_src\sljitConfig.h" />
+    <ClInclude Include="sljit\sljit_src\sljitConfigCPU.h" />
+    <ClInclude Include="sljit\sljit_src\sljitConfigInternal.h" />
+    <ClInclude Include="sljit\sljit_src\sljitLir.h" />
+    <ClInclude Include="sse2neon.h" />
+    <ClInclude Include="Video\Granite\util\aligned_alloc.hpp" />
+    <ClInclude Include="Video\Granite\util\arena_allocator.hpp" />
+    <ClInclude Include="Video\Granite\util\bitops.hpp" />
+    <ClInclude Include="Video\Granite\util\dynamic_array.hpp" />
+    <ClInclude Include="Video\Granite\util\enum_cast.hpp" />
+    <ClInclude Include="Video\Granite\util\environment.hpp" />
+    <ClInclude Include="Video\Granite\util\hash.hpp" />
+    <ClInclude Include="Video\Granite\util\intrusive_hash_map.hpp" />
+    <ClInclude Include="Video\Granite\util\intrusive_list.hpp" />
+    <ClInclude Include="Video\Granite\util\intrusive.hpp" />
+    <ClInclude Include="Video\Granite\util\logging.hpp" />
+    <ClInclude Include="Video\Granite\util\object_pool.hpp" />
+    <ClInclude Include="Video\Granite\util\read_write_lock.hpp" />
+    <ClInclude Include="Video\Granite\util\small_vector.hpp" />
+    <ClInclude Include="Video\Granite\util\stack_allocator.hpp" />
+    <ClInclude Include="Video\Granite\util\temporary_hashmap.hpp" />
+    <ClInclude Include="Video\Granite\util\thread_id.hpp" />
+    <ClInclude Include="Video\Granite\util\thread_name.hpp" />
+    <ClInclude Include="Video\Granite\util\timeline_trace_file.hpp" />
+    <ClInclude Include="Video\Granite\util\timer.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\buffer_pool.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\buffer.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\command_buffer.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\command_pool.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\context.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\cookie.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\descriptor_set.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\device_fossilize.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\device.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\event_manager.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\fence_manager.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\fence.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\format.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\image.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\indirect_layout.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\limits.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\memory_allocator.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\pipeline_event.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\query_pool.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\quirks.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\render_pass.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\sampler.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\semaphore_manager.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\semaphore.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\shader.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\texture\texture_format.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\type_to_string.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\vulkan_common.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\vulkan_headers.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\vulkan_prerotate.hpp" />
+    <ClInclude Include="Video\Granite\vulkan\wsi.hpp" />
+    <ClInclude Include="Video\volk\volk.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vk_video\vulkan_video_codec_av1std_decode.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vk_video\vulkan_video_codec_av1std.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vk_video\vulkan_video_codec_h264std_decode.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vk_video\vulkan_video_codec_h264std_encode.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vk_video\vulkan_video_codec_h264std.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vk_video\vulkan_video_codec_h265std_decode.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vk_video\vulkan_video_codec_h265std_encode.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vk_video\vulkan_video_codec_h265std.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vk_video\vulkan_video_codecs_common.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vk_icd.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vk_layer.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vk_platform.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vk_sdk_platform.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_android.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_beta.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_core.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_directfb.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_fuchsia.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_ggp.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_ios.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_macos.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_metal.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_screen.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_vi.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_wayland.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_win32.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_xcb.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_xlib_xrandr.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_xlib.h" />
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan.h" />
+    <ClInclude Include="xxhash.h" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Platform)'=='x64'">
+    <ClCompile Include="sljit\sljit_src\sljitLir.c" />
+    <ClCompile Include="Video\Granite\util\aligned_alloc.cpp" />
+    <ClCompile Include="Video\Granite\util\arena_allocator.cpp" />
+    <ClCompile Include="Video\Granite\util\environment.cpp" />
+    <ClCompile Include="Video\Granite\util\logging.cpp" />
+    <ClCompile Include="Video\Granite\util\thread_id.cpp" />
+    <ClCompile Include="Video\Granite\util\thread_name.cpp" />
+    <ClCompile Include="Video\Granite\util\timeline_trace_file.cpp" />
+    <ClCompile Include="Video\Granite\util\timer.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\buffer_pool.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\buffer.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\command_buffer.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\command_pool.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\context.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\cookie.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\descriptor_set.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\device.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\event_manager.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\fence_manager.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\fence.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\image.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\indirect_layout.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\memory_allocator.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\pipeline_event.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\query_pool.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\render_pass.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\sampler.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\semaphore_manager.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\semaphore.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\shader.cpp" />
+    <ClCompile Include="Video\Granite\vulkan\texture\texture_format.cpp" />
+    <ClCompile Include="Video\volk\volk.c" />
+    <ClCompile Update="Video\Granite\**\*.cpp;Video\volk\volk.c;sljit\sljit_src\sljitLir.c">
+      <AdditionalIncludeDirectories>$(ProjectDir)Video\volk;$(ProjectDir)Video\Granite\vulkan;$(ProjectDir)Video\Vulkan-Headers\include;$(ProjectDir)Video\Granite\util;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ObjectFileName>$(IntDir)n64_lib_%(Filename).obj</ObjectFileName>
+      <DisableLanguageExtensions>false</DisableLanguageExtensions>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <WarningLevel>Level3</WarningLevel>
+      <AdditionalOptions>/bigobj /utf-8 %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
