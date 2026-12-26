@@ -63,7 +63,6 @@ Emulator::Emulator()
 	  _saveStateManager(new SaveStateManager(this)),
 	  _cheatManager(new CheatManager(this)),
 	  _movieManager(new MovieManager(this)),
-	  _historyViewer(new HistoryViewer(this)),
 	  _gameServer(new GameServer(this)),
 	  _gameClient(new GameClient(this)),
 	  _rewindManager(new RewindManager(this)),
@@ -96,6 +95,12 @@ void Emulator::Initialize(bool enableShortcuts)
 
 	_videoDecoder->StartThread();
 	_videoRenderer->StartThread();
+}
+
+HistoryViewer* Emulator::InitHistoryViewer()
+{
+	_historyViewer.reset(new HistoryViewer(this));
+	return _historyViewer.get();
 }
 
 void Emulator::SetAudioVideoInitCallback(std::function<IAudioDevice*(void)> initAudio, std::function<IRenderingDevice*(void)> initVideo)
@@ -172,7 +177,9 @@ void Emulator::Run()
 		} else {
 			_console->RunFrame();
 			_rewindManager->ProcessEndOfFrame();
-			_historyViewer->ProcessEndOfFrame();
+			if(_historyViewer) {
+				_historyViewer->ProcessEndOfFrame();
+			}
 			ProcessSystemActions();
 		}
 
@@ -262,16 +269,14 @@ void Emulator::RunFrameWithRunAhead()
 
 	//Run one frame normally (with audio/video output)
 	_console->RunFrame();
-	_rewindManager->ProcessEndOfFrame();
-	_historyViewer->ProcessEndOfFrame();
 
-	bool wasReset = ProcessSystemActions();
-	if(!wasReset) {
-		//Load the state we saved earlier
-		_isRunAheadFrame = true;
-		Deserialize(runAheadState, SaveStateManager::FileFormatVersion, false);
-		_isRunAheadFrame = false;
-	}
+	//Load the state we saved earlier
+	_isRunAheadFrame = true;
+	Deserialize(runAheadState, SaveStateManager::FileFormatVersion, false);
+	_isRunAheadFrame = false;
+
+	_rewindManager->ProcessEndOfFrame();
+	ProcessSystemActions();
 }
 
 void Emulator::OnBeforeSendFrame()
@@ -667,7 +672,7 @@ void Emulator::TryLoadRom(VirtualFile& romFile, LoadRomResult& result, unique_pt
 
 			//Change filename for batterymanager to allow loading the correct files
 			bool hasBattery = _batteryManager->HasBattery();
-			_batteryManager->Initialize(FolderUtilities::GetFilename(romFile.GetFileName(), false));
+			_batteryManager->Initialize(FolderUtilities::GetFilename(romFile.GetFileName(), false), RomInfo::GetConsoleName(romFile.GetFileExtension()), false);
 
 			console.reset(new T(this));
 			result = console->LoadRom(romFile);
@@ -675,7 +680,7 @@ void Emulator::TryLoadRom(VirtualFile& romFile, LoadRomResult& result, unique_pt
 			if(result != LoadRomResult::Success) {
 				//Restore state if load fails
 				memcpy(_consoleMemory, consoleMemory, sizeof(_consoleMemory));
-				_batteryManager->Initialize(FolderUtilities::GetFilename(_rom.RomFile.GetFileName(), false), hasBattery);
+				_batteryManager->Initialize(FolderUtilities::GetFilename(_rom.RomFile.GetFileName(), false), RomInfo::GetConsoleName(_rom.RomFile.GetFileExtension()), hasBattery);
 			}
 		}
 	}
