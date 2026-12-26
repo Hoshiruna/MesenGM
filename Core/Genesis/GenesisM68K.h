@@ -31,6 +31,7 @@ public:
 	std::function<void(uint32_t)> BusIdle;
 	std::function<void(uint32_t)> BusWait;
 	std::function<uint32_t()> InterruptAcknowledgeCycles = [] { return 14; };
+	std::function<void()> AcknowledgeInterrupt;
 	std::function<uint16_t(uint8_t upper, uint8_t lower, uint32_t address)> BusRead;
 	std::function<void(uint8_t upper, uint8_t lower, uint32_t address, uint16_t data)> BusWrite;
 	std::function<bool()> BusLockable = [] { return true; };
@@ -42,7 +43,7 @@ public:
 
 	//Register accessors (for debugger / VDP DMA)
 	uint32_t GetPC() const { return _r.pc; }
-	uint32_t GetInstructionPC() const { return (_r.pc - 4) & 0xFFFFFF; }
+	uint32_t GetInstructionPC() const { return (_r.pc - PrefetchOffset()) & 0xFFFFFF; }
 	uint32_t GetPrefetch() const { return ((uint32_t)_r.ir << 16) | _r.irc; }
 	uint32_t GetInterruptReturnSP() const { return _interruptReturnSp; }
 	void SetInstructionPC(uint32_t pc, uint16_t opcode, uint16_t nextWord);
@@ -54,7 +55,7 @@ public:
 	uint16_t GetSR() const;
 	void SetSR(uint16_t sr);
 	uint8_t GetInterruptMask() const { return _r.i; }
-	bool IsStopped() const { return _r.stop; }
+	bool IsStopped() const { return _r.stop || _r.halted; }
 	uint16_t GetIrc() const { return _r.irc; }
 
 	//ISerializable
@@ -88,7 +89,8 @@ public:
 		ExOverflow,
 		ExUnprivileged,
 		ExTrap,
-		ExInterrupt
+		ExInterrupt,
+		ExTrace
 	};
 	enum Vector : uint32_t
 	{
@@ -156,11 +158,28 @@ private:
 		bool s = 1, t = 0;
 		uint16_t irc = 0x4e71, ir = 0x4e71, ird = 0x4e71;
 		bool stop = false, reset = false;
+		bool halted = false;
 	} _r;
+
+	enum class FaultAccess : uint8_t
+	{
+		DataRead,
+		DataWrite,
+		ProgramRead,
+		InstructionFetch
+	};
+	struct AddressFault
+	{
+		uint32_t Address, Pc;
+		uint16_t Sr, Instruction, Status;
+	};
 
 	std::function<void()> _instructionTable[65536];
 	uint32_t _interruptReturnSp = 0;
 	uint32_t _cycleAccum = 0; //cycles consumed by current instruction
+	uint32_t _fetchFaultPc = 0;
+	bool _inInstruction = false;
+	bool _tracePending = false; // T sampled at instruction entry; not saved across instructions.
 	Emulator* _emu = nullptr;
 
 	//--- Helper: bit manipulation ---
@@ -171,8 +190,20 @@ private:
 	}
 
 	//--- m68000.cpp ---
+	//STOP consumes both queued words without prefetching the next instruction.
+	uint32_t PrefetchOffset() const { return _r.stop ? 0 : 4; }
 	bool Supervisor();
 	void Exception(uint32_t exception, uint32_t vector, uint32_t priority = 0);
+	void HandleAddressError(const AddressFault& fault);
+	[[noreturn]] void RaiseAddressError(uint32_t address, FaultAccess access, uint32_t pc);
+	template<uint32_t Size> [[noreturn]] void RaiseMoveWriteError(const EffectiveAddress& to, uint32_t data, bool memorySource);
+	void CheckAlignment(uint32_t address, FaultAccess access, int32_t pcOffset = -2)
+	{
+		if(address & 1) {
+			uint32_t pc = access == FaultAccess::InstructionFetch && _inInstruction ? _fetchFaultPc : _r.pc + pcOffset;
+			RaiseAddressError(address, access, pc);
+		}
+	}
 
 	//--- registers.cpp ---
 	template<uint32_t Size> uint32_t Read(DataRegister reg);
@@ -187,11 +218,13 @@ private:
 	//--- memory.cpp ---
 	uint16_t ReadBus(uint8_t upper, uint8_t lower, uint32_t address);
 	void WriteBus(uint8_t upper, uint8_t lower, uint32_t address, uint16_t data);
-	template<uint32_t Size> uint32_t Read(uint32_t addr);
+	template<uint32_t Size> uint32_t Read(uint32_t addr, FaultAccess access = FaultAccess::DataRead, int32_t pcOffset = -2);
 	template<uint32_t Size, bool Order = 0> void Write(uint32_t addr, uint32_t data);
 	template<uint32_t Size> uint32_t Extension();
+	uint16_t ReadExtensionWord(uint32_t address, uint16_t word);
 	uint16_t Prefetch();
 	uint16_t Prefetched();
+	void PrefetchAfterStatusWrite();
 	template<uint32_t Size> uint32_t Pop();
 	template<uint32_t Size> void Push(uint32_t data);
 
@@ -199,7 +232,9 @@ private:
 	uint32_t Prefetched(EffectiveAddress& ea);
 	template<uint32_t Size> uint32_t Fetch(EffectiveAddress& ea);
 	template<uint32_t Size, bool Hold = 0, bool Fast = 0> uint32_t Read(EffectiveAddress& ea);
-	template<uint32_t Size, bool Hold = 0> void Write(EffectiveAddress& ea, uint32_t data);
+	template<uint32_t Size, bool LowWordFirst = false> void Write(EffectiveAddress& ea, uint32_t data);
+	uint32_t ReadExtendLong(uint8_t reg);
+	template<uint32_t Size, bool Subtract> void AddSubExtend(EffectiveAddress from, EffectiveAddress with);
 
 	//--- traits.cpp ---
 	template<uint32_t Size> static constexpr uint32_t bytes()
@@ -296,6 +331,7 @@ private:
 	template<uint32_t Size, bool ExtendFlag = false> uint32_t SUB(uint32_t source, uint32_t target);
 
 	//--- instructions.cpp ---
+	template<uint32_t Size> void SetMoveFlags(uint32_t data);
 	void instructionABCD(EffectiveAddress from, EffectiveAddress with);
 	template<uint32_t Size> void instructionADD(EffectiveAddress from, DataRegister with);
 	template<uint32_t Size> void instructionADD(DataRegister from, EffectiveAddress with);

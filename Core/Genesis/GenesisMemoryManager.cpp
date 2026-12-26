@@ -14,6 +14,42 @@
 #include "Shared/CheatManager.h"
 #include "Utilities/Serializer.h"
 
+static bool IsM68kZ80Ram(uint32_t address)
+{
+	// A14 selects the RAM half of the Z80 bus. A13 and A15 are mirrors.
+	return (address & 0xFF4000) == 0xA00000;
+}
+
+// Within the 68000 Z80-bus window, A14:A13 select the device and A15 is ignored.
+static bool IsYm2612Port(uint32_t address)
+{
+	return (address & 0x6000) == 0x4000;
+}
+
+static bool IsZ80VdpPort(uint32_t m68kAddress)
+{
+	return m68kAddress >= 0xC00000 && m68kAddress <= 0xC000FF;
+}
+
+//Approximate the cartridge-bus refresh wait in whole 68000 cycles.
+//https://plutiedev.com/mirror/kabuto-hardware-notes#the-bus-system
+static constexpr uint32_t CartridgeRefreshWait(uint64_t cycle, uint32_t accessCycles)
+{
+	constexpr uint32_t RefreshPeriod = 128;
+	constexpr uint32_t RefreshWaitCycles = 2;
+	uint32_t phase = cycle % RefreshPeriod;
+	uint32_t windowStart = RefreshPeriod - accessCycles - RefreshWaitCycles;
+	return phase >= windowStart ? std::min(RefreshWaitCycles, RefreshPeriod - phase) : 0;
+}
+
+static void WaitForCartridgeRefresh(GenesisConsole& console, GenesisM68K& cpu, uint32_t address)
+{
+	if((address & 0xFFFFFF) < 0x800000) {
+		uint64_t cycle = console.GetCpuMasterClock(CpuType::GenesisM68K) / GenesisM68kClockDivider;
+		cpu.AddCycles(CartridgeRefreshWait(cycle, 4));
+	}
+}
+
 GenesisMemoryManager::GenesisMemoryManager()
 {
 	_m68kRam = new uint8_t[M68KRamSize];
@@ -105,10 +141,14 @@ void GenesisMemoryManager::Init(Emulator* emu, GenesisConsole* console,
 	}
 
 	//Wire M68K bus callbacks
+	//The Mega Drive bus suppresses the write half of a memory TAS.
+	_m68k->BusLockable = [] { return false; };
 	_m68k->BusRead = [this](uint8_t upper, uint8_t lower, uint32_t address) -> uint16_t {
+		WaitForCartridgeRefresh(*_console, *_m68k, address);
 		return M68KRead(upper, lower, address, CpuType::GenesisM68K);
 	};
 	_m68k->BusWrite = [this](uint8_t upper, uint8_t lower, uint32_t address, uint16_t data) {
+		WaitForCartridgeRefresh(*_console, *_m68k, address);
 		M68KWrite(upper, lower, address, data, CpuType::GenesisM68K);
 	};
 	_m68k->BusIdle = [this](uint32_t cycles) {
@@ -127,6 +167,12 @@ void GenesisMemoryManager::Init(Emulator* emu, GenesisConsole* console,
 		uint32_t phase = (uint32_t)((cpuClock + MinimumCycles) % EClockPeriod);
 		uint32_t alignmentCycles = (EClockPeriod - phase) % EClockPeriod;
 		return MinimumCycles + alignmentCycles;
+	};
+	_m68k->AcknowledgeInterrupt = [this]() {
+		uint64_t clock = _console->GetCpuMasterClock(CpuType::GenesisM68K);
+		_console->RunZ80Until(clock);
+		_console->RunVdpUntil(clock);
+		_vdp->AcknowledgeIrq();
 	};
 	_m68k->CheckInterrupts = [this]() -> bool {
 		if(!_vdp->GetVblankIrq() && !_vdp->GetHblankIrq() && !_vdp->GetExternalIrq()) {
@@ -191,27 +237,31 @@ uint16_t GenesisMemoryManager::M68KRead(uint8_t upper, uint8_t lower, uint32_t a
 		if(address >= _sramStart && address < GetSramEnd() && _sram && _sramEnable) {
 			return ReadSramWord(address);
 		}
+		if(cpuType == CpuType::GenesisZ80) {
+			//The external read has already paid the arbitration wait. A cartridge
+			//transfer can also be stretched by refresh, independently of that wait.
+			uint64_t cycle = _console->GetCpuMasterClock(cpuType) / GenesisM68kClockDivider;
+			uint32_t clocks = CartridgeRefreshWait(cycle, 2) * GenesisM68kClockDivider;
+			_z80->AddCycles((clocks + GenesisZ80ClockDivider - 1) / GenesisZ80ClockDivider);
+		}
 		return ReadRomWord(address);
 	}
 
 	//0xA00000-0xA0FFFF: Z80 bus window
 	if(address >= 0xA00000 && address <= 0xA0FFFF) {
-		//Z80 RAM (0xA00000-0xA01FFF) is ALWAYS accessible by M68K regardless
-		//of bus state — on real hardware, M68K can read/write Z80 RAM at any
-		//time. SGDK's XGM driver polls z80ram[0] without requesting the bus.
-		if(address <= 0xA01FFF) {
+		bool isZ80Ram = IsM68kZ80Ram(address);
+		if(!_busreqAck && _resetLine) {
+			// With the Z80 running, an ungranted RAM read sees the 68000 prefetch word.
+			return isZ80Ram ? _m68k->GetIrc() : 0xFFFF;
+		}
+		if(isZ80Ram) {
 			uint32_t offset = address & 0x1FFF;
 			uint8_t hi = upper ? _z80Ram[offset] : 0xFF;
-			uint8_t lo = lower ? _z80Ram[offset | 1] : 0xFF;
+			// A word read drives both lanes from the even byte of the 8-bit Z80 bus.
+			uint8_t lo = lower ? _z80Ram[upper ? offset : (offset | 1)] : 0xFF;
 			return ((uint16_t)hi << 8) | lo;
 		}
-		//Non-RAM accesses (YM2612, bank register) require bus ownership.
-		//Return open bus when Z80 is running AND bus not granted to M68K.
-		if(!_busreqAck && _resetLine) {
-			return 0xFFFF;
-		}
-		//0xA04000-0xA040FF: YM2612
-		if(address >= 0xA04000 && address <= 0xA040FF) {
+		if(IsYm2612Port(address)) {
 			//A word access selects the even port and mirrors the byte on both lanes.
 			uint8_t port = (address & 2) | (upper ? 0 : 1);
 			uint8_t status = _ym2612->ReadStatus(port, _console->GetCpuMasterClock(cpuType));
@@ -270,31 +320,22 @@ void GenesisMemoryManager::M68KWrite(uint8_t upper, uint8_t lower, uint32_t addr
 
 	//0xA00000-0xA0FFFF: Z80 bus window
 	if(address >= 0xA00000 && address <= 0xA0FFFF) {
-		//Z80 RAM (0xA00000-0xA01FFF) is ALWAYS accessible by M68K regardless
-		//of bus state — on real hardware, M68K can read/write Z80 RAM at any
-		//time. SGDK's XGM driver writes command bytes without requesting the bus.
-		if(address <= 0xA01FFF) {
+		// While the Z80 is out of reset, the 68000 needs a grant to write this bus.
+		if(!_busreqAck && _resetLine) {
+			return;
+		}
+		if(IsM68kZ80Ram(address)) {
 			uint32_t offset = address & 0x1FFF;
-			//Word writes (upper=1 && lower=1) must write BOTH bytes.
-			//The old if/else only wrote the upper byte for word writes,
-			//silently dropping the lower byte.
 			if(upper) {
 				_z80Ram[offset] = (data >> 8) & 0xFF;
-			}
-			if(lower) {
+			} else if(lower) {
 				_z80Ram[offset | 1] = data & 0xFF;
 			}
 			return;
 		}
-		//Non-RAM accesses (YM2612, bank register) require bus ownership.
-		//Ignore the write when Z80 is running AND bus not granted to M68K.
-		if(!_busreqAck && _resetLine) {
-			return;
-		}
-		//0xA04000-0xA040FF: YM2612
 		//YM2612 is 8-bit peripheral: register select = (address & 2) | (upper ? 0 : 1)
 		//  bit 1 = port (0/1), bit 0 = address (0) vs data (1)
-		if(address >= 0xA04000 && address <= 0xA040FF) {
+		if(IsYm2612Port(address)) {
 			uint8_t reg = (address & 2) | (upper ? 0 : 1);
 			uint8_t byte = upper ? ((data >> 8) & 0xFF) : (data & 0xFF);
 			_ym2612->Write(reg, byte, _console->GetCpuMasterClock(cpuType));
@@ -721,7 +762,8 @@ void GenesisMemoryManager::Z80Write(uint16_t address, uint8_t data)
 
 uint8_t GenesisMemoryManager::Z80ReadExternal(uint32_t m68kAddress)
 {
-	_console->WaitForZ80MainBus();
+	bool vdpAccess = IsZ80VdpPort(m68kAddress);
+	_console->WaitForZ80MainBus(vdpAccess);
 
 	//Z80 cannot read M68K RAM — returns open bus
 	if(m68kAddress >= 0xE00000 && m68kAddress <= 0xFFFFFF) {
@@ -733,7 +775,7 @@ uint8_t GenesisMemoryManager::Z80ReadExternal(uint32_t m68kAddress)
 	bool accessible =
 		(m68kAddress < 0xA00000) ||
 		(m68kAddress >= 0xA10000 && m68kAddress <= 0xA1FFFF) ||
-		(m68kAddress >= 0xC00000 && m68kAddress <= 0xC000FF);
+		vdpAccess;
 
 	if(!accessible) {
 		return 0xFF;
@@ -750,13 +792,13 @@ uint8_t GenesisMemoryManager::Z80ReadExternal(uint32_t m68kAddress)
 
 void GenesisMemoryManager::Z80WriteExternal(uint32_t m68kAddress, uint8_t data)
 {
-	_console->WaitForZ80MainBus();
+	_console->WaitForZ80MainBus(false);
 
 	//Z80 can write to: ROM area (for SRAM), I/O, VDP, M68K RAM
 	bool accessible =
 		(m68kAddress < 0xA00000) ||
 		(m68kAddress >= 0xA10000 && m68kAddress <= 0xA1FFFF) ||
-		(m68kAddress >= 0xC00000 && m68kAddress <= 0xC000FF) ||
+		IsZ80VdpPort(m68kAddress) ||
 		(m68kAddress >= 0xE00000 && m68kAddress <= 0xFFFFFF);
 
 	if(!accessible) {
@@ -868,20 +910,17 @@ bool GenesisMemoryManager::PollM68KInterruptsBool()
 	//Vblank IRQ (level 6) — highest priority, check first
 	if(_vdp->GetVblankIrq()) {
 		if(6 > ipl) {
-			_vdp->AcknowledgeIrq(6);
 			_m68k->Interrupt(GenesisM68K::VLevel6, 6);
 			return true;
 		}
 	}
 	//Hblank IRQ (level 4)
 	if(_vdp->GetHblankIrq() && 4 > ipl) {
-		_vdp->AcknowledgeIrq(4);
 		_m68k->Interrupt(GenesisM68K::VLevel4, 4);
 		return true;
 	}
 	//External IRQ (level 2) — lightgun etc, rarely used
 	if(_vdp->GetExternalIrq() && 2 > ipl) {
-		_vdp->AcknowledgeIrq(2);
 		_m68k->Interrupt(GenesisM68K::VLevel2, 2);
 		return true;
 	}
@@ -964,7 +1003,7 @@ AddressInfo GenesisMemoryManager::GetAbsoluteAddress(uint32_t addr, CpuType cpuT
 		}
 	} else if(addr >= 0xE00000) {
 		return { (int32_t)(addr & 0xFFFF), MemoryType::GenesisM68KRam };
-	} else if(addr >= 0xA00000 && addr < 0xA02000) {
+	} else if(IsM68kZ80Ram(addr)) {
 		return { (int32_t)(addr & 0x1FFF), MemoryType::GenesisZ80Ram };
 	}
 
@@ -1058,8 +1097,7 @@ uint8_t GenesisMemoryManager::M68KDebugRead(uint32_t address)
 		return (_romEnable || !_tmssEnable) && offset < _romSize ? _rom[offset] : 0xFF;
 	}
 
-	//0xA00000-0xA01FFF: Z80 RAM
-	if(address >= 0xA00000 && address <= 0xA01FFF) {
+	if(IsM68kZ80Ram(address)) {
 		return _z80Ram[address & 0x1FFF];
 	}
 
@@ -1088,7 +1126,7 @@ uint8_t GenesisMemoryManager::Z80DebugRead(uint16_t address)
 		bool accessible =
 			(m68kAddr < 0xA00000) ||
 			(m68kAddr >= 0xA10000 && m68kAddr <= 0xA1FFFF) ||
-			(m68kAddr >= 0xC00000 && m68kAddr <= 0xC000FF);
+			IsZ80VdpPort(m68kAddr);
 		if(!accessible) {
 			return 0xFF;
 		}
@@ -1122,8 +1160,7 @@ void GenesisMemoryManager::M68KDebugWrite(uint32_t address, uint8_t value)
 		return;
 	}
 
-	//0xA00000-0xA01FFF: Z80 RAM
-	if(address >= 0xA00000 && address <= 0xA01FFF) {
+	if(IsM68kZ80Ram(address)) {
 		_z80Ram[address & 0x1FFF] = value;
 		return;
 	}
@@ -1149,7 +1186,7 @@ void GenesisMemoryManager::Z80DebugWrite(uint16_t address, uint8_t value)
 		bool accessible =
 			(m68kAddr < 0xA00000) ||
 			(m68kAddr >= 0xA10000 && m68kAddr <= 0xA1FFFF) ||
-			(m68kAddr >= 0xC00000 && m68kAddr <= 0xC000FF) ||
+			IsZ80VdpPort(m68kAddr) ||
 			(m68kAddr >= 0xE00000 && m68kAddr <= 0xFFFFFF);
 		if(accessible) {
 			M68KDebugWrite(m68kAddr, value);

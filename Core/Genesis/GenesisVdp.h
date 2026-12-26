@@ -2,6 +2,7 @@
 #include "pch.h"
 #include "Genesis/GenesisTypes.h"
 #include "Utilities/ISerializable.h"
+#include "Shared/Interfaces/IConsole.h"
 #include "Shared/SettingTypes.h"
 #include <mutex>
 
@@ -115,13 +116,14 @@ public:
 	//M68K/Z80 bus interface — register reads/writes at 0xC00000-0xC0001F.
 	uint16_t Read(uint32_t address, CpuType cpuType);
 	void Write(uint32_t address, uint16_t data, CpuType cpuType);
+	bool TryWriteFifo(uint8_t target, uint32_t address, uint16_t data);
 	bool HasBusDma() const { return _dma.active != 0; }
 
 	//Interrupt outputs — polled by the M68K interrupt controller.
 	bool GetVblankIrq() const;
 	bool GetHblankIrq() const;
 	bool GetExternalIrq() const;
-	void AcknowledgeIrq(uint8_t level);
+	void AcknowledgeIrq();
 
 	//Hblank / Vblank status for Z80 bus arbitration.
 	bool IsHblank() const { return _state.hblank; }
@@ -129,9 +131,10 @@ public:
 	bool IsDisplayEnable() const { return _latch.displayEnable && !_state.vblank; }
 	bool IsRefreshing() const { return _vramRefreshing; }
 
-	//Framebuffer access for GenesisConsole::GetPpuFrame.
-	uint32_t* GetScreenPixels() { return GetRenderBuffer() + GetTopBorder(_frameOverscan) * MaxWidth; }
-	void BeginFrame();
+	//Only sealed frames are handed to the decoder.
+	void BeginDrawFrame();
+	PpuFrameInfo SealDrawFrame();
+	PpuFrameInfo GetFrameInfo();
 	void MarkFrameSubmitted();
 	bool GetDebugSnapshot(int32_t scanline, GenesisVdpDebugState& state, GenesisVdpDebugSprite* sprites, GenesisVdpDebugMapping* mappings, GenesisVdpDebugHscroll& hscroll, GenesisVdpDebugHscrollWrites* writes);
 	bool GetDebugGraphics(GenesisVdpDebugState& state, GenesisVdpDebugGraphics& graphics, GenesisVdpDebugSprite* sprites, uint16_t* vram, uint32_t* palette, uint32_t* cram = nullptr);
@@ -209,6 +212,13 @@ private:
 	vector<uint32_t> _framebuffers[2]; //XRGB8888
 	uint32_t _renderBufferIndex = 0;
 	uint32_t _submittedBufferIndex = 1;
+	struct SealedFrame
+	{
+		PpuFrameInfo Info;
+		uint32_t BufferIndex;
+		bool HasDebugSnapshot;
+	};
+	std::optional<SealedFrame> _sealedFrame;
 	uint32_t* GetRenderBuffer() { return _framebuffers[_renderBufferIndex].data(); }
 	uint32_t _frameCount = 0;
 	bool _frameOverscan = false;
@@ -307,11 +317,13 @@ private:
 		struct Hblank
 		{
 			uint8_t enable = 0, pending = 0;
+			uint8_t sampledEnable = 0, enableDelay = 0;
 			uint8_t counter = 0, frequency = 0;
 		} hblank;
 		struct Vblank
 		{
 			uint8_t enable = 0, pending = 0, transitioned = 0;
+			uint8_t sampledEnable = 0, enableDelay = 0;
 		} vblank;
 		uint8_t delay = 0;
 	} _irq;
@@ -580,6 +592,7 @@ private:
 
 	uint16_t GetSpriteTableWordAddress() const;
 	static uint16_t PackSpriteSizeLink(const SpriteCache& sprite);
+	void CaptureDebugFrame(const PpuFrameInfo& info);
 	void InvalidateDebugSnapshot();
 	void RecordHscrollWrite(uint32_t address, uint16_t previousWord, DebugWriteOrigin origin);
 	static void CopyHscrollWrites(const DebugFrame& frame, const DebugLine& line, GenesisVdpDebugHscrollWrites& writes);

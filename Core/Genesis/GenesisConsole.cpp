@@ -322,8 +322,10 @@ void GenesisConsole::Reset()
 	_z80Clock = 0;
 	_frameEndClock = 0;
 	_scanlineEndClock = 0;
+	_pendingVdpWrites.clear();
 	_m68kBusWaitCycles = 0;
 	_z80WaitingForDma = false;
+	_z80VdpHalfCycle = false;
 	_psg->Reset();
 	_ym2612->Reset();
 	_controlManager->ResetControllerHandshakes();
@@ -337,6 +339,13 @@ void GenesisConsole::RunFrame()
 		return;
 	}
 
+	BeginFrame();
+	RunFrameCpus();
+	FinishFrame();
+}
+
+void GenesisConsole::BeginFrame()
+{
 	if(_configuredRegion != _emu->GetSettings()->GetGenesisConfig().Region) {
 		UpdateRegion();
 	}
@@ -345,7 +354,7 @@ void GenesisConsole::RunFrame()
 	_controlManager->UpdateControlDevices();
 	_controlManager->UpdateInputState();
 
-	_vdp->BeginFrame();
+	_vdp->BeginDrawFrame();
 	_emu->ProcessEvent(EventType::StartFrame, CpuType::GenesisM68K);
 	_emu->ProcessEvent(EventType::StartFrame, CpuType::GenesisZ80);
 
@@ -355,8 +364,11 @@ void GenesisConsole::RunFrame()
 	_frameEndClock = _masterClock + (uint64_t)scanlinesPerFrame * GenesisMasterClocksPerScanline;
 	_scanlineEndClock = _masterClock + GenesisMasterClocksPerScanline;
 	_vdp->BeginScanline(_masterClock);
+	ResumeVdpWrites();
+}
 
-	RunFrameCpus();
+void GenesisConsole::FinishFrame()
+{
 	RunVdpUntil(_frameEndClock);
 	_psg->Run(_masterClock);
 	_ym2612->Run(_masterClock);
@@ -365,8 +377,8 @@ void GenesisConsole::RunFrame()
 
 	_frameCount++;
 
-	//Send the rendered frame to the video decoder
-	PpuFrameInfo ppuFrame = GetPpuFrame();
+	//Seal the completed pixels and metadata before handing them to the decoder.
+	PpuFrameInfo ppuFrame = _vdp->SealDrawFrame();
 	RenderedFrame frame(
 		ppuFrame.FrameBuffer,
 		ppuFrame.Width,
@@ -414,10 +426,42 @@ bool GenesisConsole::WaitForVdpPort(CpuType cpuType)
 	return true;
 }
 
-void GenesisConsole::WaitForZ80MainBus()
+void GenesisConsole::DeferVdpWrite(CpuType cpuType, uint8_t target, uint32_t address, uint16_t data)
+{
+	_pendingVdpWrites.push_back({ GetCpuMasterClock(cpuType), address, data, target, cpuType });
+}
+
+void GenesisConsole::ResumeVdpWrites()
+{
+	//The CPU finished its instruction atomically. Resume the blocked bus cycle
+	//at its original clock, before the following instruction can start.
+	while(!_pendingVdpWrites.empty()) {
+		auto& write = _pendingVdpWrites.front();
+		if(write.Clock >= _frameEndClock) {
+			return;
+		}
+		RunVdpUntil(write.Clock);
+		if(_vdp->TryWriteFifo(write.Target, write.Address, write.Data)) {
+			_pendingVdpWrites.erase(_pendingVdpWrites.begin());
+			continue;
+		}
+
+		//The second word of a long write must wait behind the first one.
+		bool z80 = write.Cpu == CpuType::GenesisZ80;
+		uint32_t divider = z80 ? GenesisZ80ClockDivider : GenesisM68kClockDivider;
+		(z80 ? _z80Clock : _m68kClock) += divider;
+		for(auto& pending : _pendingVdpWrites) {
+			if(pending.Cpu == write.Cpu) {
+				pending.Clock += divider;
+			}
+		}
+	}
+}
+
+void GenesisConsole::WaitForZ80MainBus(bool vdpRead)
 {
 	//Approximate the measured MD1 bus handover with whole CPU cycles.
-	//https://plutiedev.com/mirror/kabuto-hardware-notes#the-bus-system
+	//https://plutiedev.com/mirror/kabuto-hardware-notes#bus-system
 	constexpr uint32_t Z80WaitCycles = 3;
 	constexpr uint32_t M68kWaitCycles = 11;
 	if(_vdp->HasBusDma()) {
@@ -437,7 +481,14 @@ void GenesisConsole::WaitForZ80MainBus()
 		//before the interpreter can start the following instruction.
 		_z80WaitingForDma = _vdp->HasBusDma();
 	}
-	_z80->AddCycles(Z80WaitCycles);
+	if(vdpRead) {
+		//In testpico, 1536 VDP reads take 17 more scanlines than RAM reads.
+		//At 228 Z80 cycles per line, this is roughly 2.5 extra cycles per read.
+		_z80->AddCycles(_z80VdpHalfCycle ? 3 : 2);
+		_z80VdpHalfCycle = !_z80VdpHalfCycle;
+	} else {
+		_z80->AddCycles(Z80WaitCycles);
+	}
 	//A Z80 access can occur while a 68000 instruction is in progress.
 	//Queue the stall for the next instruction boundary.
 	_m68kBusWaitCycles += M68kWaitCycles;
@@ -512,25 +563,18 @@ double GenesisConsole::GetFps()
 
 PpuFrameInfo GenesisConsole::GetPpuFrame()
 {
-	PpuFrameInfo frame {};
 	if(_vdp) {
-		frame.FrameBuffer = (uint8_t*)_vdp->GetScreenPixels();
-		frame.Width = _vdp->GetScreenWidth();
-		frame.Height = _vdp->GetScreenHeight();
-		frame.FrameBufferSize = GenesisScreenWidthH40 * frame.Height * sizeof(uint32_t);
-		frame.FrameCount = _vdp->GetFrameCount();
-		frame.ScanlineCount = _vdp->GetVisibleHeight();
-		frame.FirstScanline = 0;
-	} else {
-		static vector<uint32_t> blackFrame(GenesisScreenWidthH40 * GenesisScreenHeightV28, 0);
-		frame.FrameBuffer = (uint8_t*)blackFrame.data();
-		frame.Width = GenesisScreenWidthH40;
-		frame.Height = GenesisScreenHeightV28;
-		frame.FrameBufferSize = static_cast<uint32_t>(blackFrame.size() * sizeof(uint32_t));
-		frame.FrameCount = _frameCount;
-		frame.ScanlineCount = GenesisScreenHeightNtsc;
-		frame.FirstScanline = 0;
+		return _vdp->GetFrameInfo();
 	}
+
+	PpuFrameInfo frame {};
+	static vector<uint32_t> blackFrame(GenesisScreenWidthH40 * GenesisScreenHeightV28, 0);
+	frame.FrameBuffer = (uint8_t*)blackFrame.data();
+	frame.Width = GenesisScreenWidthH40;
+	frame.Height = GenesisScreenHeightV28;
+	frame.FrameBufferSize = static_cast<uint32_t>(blackFrame.size() * sizeof(uint32_t));
+	frame.FrameCount = _frameCount;
+	frame.ScanlineCount = GenesisScreenHeightNtsc;
 	return frame;
 }
 
@@ -749,11 +793,14 @@ void GenesisConsole::Serialize(Serializer& s)
 			_z80Clock = _masterClock;
 			_m68kBusWaitCycles = 0;
 			_z80WaitingForDma = false;
+			_z80VdpHalfCycle = false;
 		}
 		SV(_m68kClock);
 		SV(_z80Clock);
 		SV(_m68kBusWaitCycles);
 		SV(_z80WaitingForDma);
+		SV(_z80VdpHalfCycle);
+		SVVector(_pendingVdpWrites);
 		if(!s.IsSaving()) {
 			//RunFrame starts a new scanline after loading a state saved mid-line.
 			_m68kClock = std::max(_m68kClock, _masterClock);

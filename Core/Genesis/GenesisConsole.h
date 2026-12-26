@@ -67,11 +67,25 @@ private:
 	uint64_t _scanlineEndClock = 0;
 	uint32_t _m68kBusWaitCycles = 0;
 	bool _z80WaitingForDma = false;
+	bool _z80VdpHalfCycle = false;
+
+	struct PendingVdpWrite
+	{
+		uint64_t Clock;
+		uint32_t Address;
+		uint16_t Data;
+		uint8_t Target;
+		CpuType Cpu;
+	};
+	vector<PendingVdpWrite> _pendingVdpWrites;
 
 	void UpdateRegion();
 	void ParseRomHeader(vector<uint8_t>& romData);
 	void InitCart(vector<uint8_t>& romData);
+	void BeginFrame();
+	void ResumeVdpWrites();
 	void RunFrameCpus();
+	void FinishFrame();
 	void RunZ80Instruction();
 
 public:
@@ -104,7 +118,8 @@ public:
 	uint64_t GetCpuMasterClock(CpuType cpuType) const;
 	void RunVdpUntil(uint64_t masterClock);
 	bool WaitForVdpPort(CpuType cpuType);
-	void WaitForZ80MainBus();
+	void DeferVdpWrite(CpuType cpuType, uint8_t target, uint32_t address, uint16_t data);
+	void WaitForZ80MainBus(bool vdpRead);
 	void RunZ80Until(uint64_t masterClock);
 
 	AudioTrackInfo GetAudioTrackInfo() override { return {}; }

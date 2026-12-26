@@ -1,5 +1,6 @@
 #include "pch.h"
 #include <array>
+#include <cassert>
 #include "Genesis/GenesisVdp.h"
 #include "Genesis/GenesisM68K.h"
 #include "Genesis/GenesisConsole.h"
@@ -81,6 +82,7 @@ void GenesisVdp::Power()
 	_testAddress = 0;
 	_frameCount = 0;
 	_frameOverscan = false;
+	_sealedFrame.reset();
 	InvalidateDebugSnapshot();
 	_fifo.Power();
 	_prefetch.Power();
@@ -104,6 +106,7 @@ void GenesisVdp::Reset()
 	_irq = {};
 	_testAddress = 0;
 	_frameOverscan = false;
+	_sealedFrame.reset();
 	InvalidateDebugSnapshot();
 	_fifo.Power();
 	_prefetch.Power();
@@ -330,6 +333,14 @@ void GenesisVdp::IrqPoll()
 	if(_irq.delay) {
 		_irq.delay--;
 	}
+	//The first tick samples the write. Count only complete slots after that
+	//edge toward the interrupt enable delay (three in H40, two in H32).
+	if(_irq.hblank.enableDelay && --_irq.hblank.enableDelay == 0) {
+		_irq.hblank.sampledEnable = _irq.hblank.enable;
+	}
+	if(_irq.vblank.enableDelay && --_irq.vblank.enableDelay == 0) {
+		_irq.vblank.sampledEnable = _irq.vblank.enable;
+	}
 }
 
 void GenesisVdp::Slot()
@@ -419,8 +430,9 @@ void GenesisVdp::TickAndRefresh()
 
 //--- Framebuffer management ---
 
-void GenesisVdp::BeginFrame()
+void GenesisVdp::BeginDrawFrame()
 {
+	_sealedFrame.reset();
 	//The decoder may still be reading the last submitted frame.
 	_renderBufferIndex = _submittedBufferIndex ^ 1;
 	auto& buffer = _framebuffers[_renderBufferIndex];
@@ -451,16 +463,55 @@ void GenesisVdp::GetDebugTimingState(GenesisVdpTimingState& state) const
 	state.DisplayEnable = IsDisplayEnable();
 }
 
+PpuFrameInfo GenesisVdp::GetFrameInfo()
+{
+	if(_sealedFrame) {
+		return _sealedFrame->Info;
+	}
+
+	PpuFrameInfo info {};
+	info.FrameBuffer = reinterpret_cast<uint8_t*>(GetRenderBuffer() + GetTopBorder(_frameOverscan) * MaxWidth);
+	info.Width = GetScreenWidth();
+	info.Height = GetScreenHeight();
+	info.FrameBufferSize = MaxWidth * info.Height * sizeof(uint32_t);
+	info.FrameCount = _frameCount;
+	info.ScanlineCount = GetVisibleHeight();
+	return info;
+}
+
+PpuFrameInfo GenesisVdp::SealDrawFrame()
+{
+	assert(!_scanlineStartClock && !_sealedFrame);
+	_sealedFrame = SealedFrame { GetFrameInfo(), _renderBufferIndex, _debugCaptureFrame };
+	//No raster writer may retain a cursor into the frame we are about to deliver.
+	_dac.pixels = nullptr;
+	_dac.active = nullptr;
+	if(_debugCaptureFrame) {
+		CaptureDebugFrame(_sealedFrame->Info);
+		_debugCaptureFrame = false;
+	}
+	return _sealedFrame->Info;
+}
+
 void GenesisVdp::MarkFrameSubmitted()
 {
-	_submittedBufferIndex = _renderBufferIndex;
+	assert(_sealedFrame);
+	_submittedBufferIndex = _sealedFrame->BufferIndex;
+	if(_sealedFrame->HasDebugSnapshot) {
+		std::lock_guard lock(_debugFrameMutex);
+		_debugWriteIndex ^= 1;
+		_debugFrameReady = true;
+	}
+}
 
+void GenesisVdp::CaptureDebugFrame(const PpuFrameInfo& info)
+{
 	auto& frame = _debugFrames[_debugWriteIndex];
 	uint16_t base = GetSpriteTableWordAddress();
 	frame.State = {
-		_frameCount,
-		GetScreenWidth(),
-		GetScreenHeight(),
+		info.FrameCount,
+		info.Width,
+		info.Height,
 		_state.vcounter,
 		_state.hcounter,
 		uint32_t(base) * 2,
@@ -510,10 +561,6 @@ void GenesisVdp::MarkFrameSubmitted()
 		frame.Palette[i] = Color(_cram[i], 1);
 		frame.Cram[i] = _cram[i];
 	}
-
-	std::lock_guard lock(_debugFrameMutex);
-	_debugWriteIndex ^= 1;
-	_debugFrameReady = true;
 }
 
 bool GenesisVdp::GetDebugSnapshot(int32_t scanline, GenesisVdpDebugState& state, GenesisVdpDebugSprite* sprites, GenesisVdpDebugMapping* mappings, GenesisVdpDebugHscroll& hscroll, GenesisVdpDebugHscrollWrites* writes)
@@ -949,16 +996,28 @@ uint16_t GenesisVdp::ReadDataPort(CpuType cpuType)
 	return data;
 }
 
+bool GenesisVdp::TryWriteFifo(uint8_t target, uint32_t address, uint16_t data)
+{
+	if(_fifo.full()) {
+		return false;
+	}
+	_fifo.Write(target, address, data, { DebugWriteSource::CpuDataPort });
+	return true;
+}
+
 void GenesisVdp::WriteDataPort(uint16_t data, CpuType cpuType)
 {
 	_command.latch = 0;
 	_command.ready = 1;
 	uint8_t target = _command.target;
 	uint32_t address = _command.address;
-	while(_fifo.full()) {
-		WaitForPortSlot(cpuType);
+	while(!TryWriteFifo(target, address, data)) {
+		if(!_console->WaitForVdpPort(cpuType)) {
+			//At frame end the next external slot belongs to the next raster.
+			_console->DeferVdpWrite(cpuType, target, address, data);
+			break;
+		}
 	}
-	_fifo.Write(target, address, data, { DebugWriteSource::CpuDataPort });
 	_command.address = (_command.address + _command.increment) & 0x1FFFF;
 	UpdateInternalDmaDestination();
 }
@@ -990,6 +1049,7 @@ uint16_t GenesisVdp::ReadControlPort()
 	result |= ((_latch.interlaceMode & 1) && _state.field) ? (1 << 4) : 0;
 	result |= (_sprite.collision & 1) << 5;
 	result |= (_sprite.overflow & 1) << 6;
+	//F remains set until the VDP acknowledges the vertical interrupt.
 	result |= (_irq.vblank.pending & 1) << 7;
 	result |= (_fifo.full() ? 1 : 0) << 8;
 	result |= (_fifo.empty() ? 1 : 0) << 9;
@@ -998,19 +1058,6 @@ uint16_t GenesisVdp::ReadControlPort()
 	}
 	_sprite.collision = 0;
 	_sprite.overflow = 0;
-	//Only clear VBlank pending on status read when the M68K has interrupts
-	//masked (IPL >= 6). When IPL >= 6, the VBlank IRQ (level 6) cannot be
-	//delivered, so the M68K must use status polling to detect VBlank —
-	//clearing pending allows the polling loop to see bit 7 transition.
-	//When IPL < 6, the IRQ will be delivered via CheckInterrupts on the
-	//next instruction, so pending must be preserved. This prevents IRQ
-	//loss when the M68K reads VDP status inside an HBlank ISR (IPL=4)
-	//just before VBlank would preempt — the original unconditional clear
-	//lost the VBlank IRQ in that case, causing the TiTAN Overdrive
-	//screen-freeze regression.
-	if(_m68k && _m68k->GetInterruptMask() >= 6) {
-		_irq.vblank.pending = 0;
-	}
 	return result;
 }
 
@@ -1071,7 +1118,7 @@ void GenesisVdp::WriteControlPort(uint16_t data)
 			_io.counterLatch = (data >> 1) & 1;
 			_io.videoMode4 = (data >> 2) & 1;
 			_irq.hblank.enable = (data >> 4) & 1;
-			_irq.delay = H40() ? 3 : 2;
+			_irq.hblank.enableDelay = H40() ? 4 : 3;
 			_io.leftColumnBlank = (data >> 5) & 1;
 			break;
 		case 0x01: {
@@ -1079,7 +1126,7 @@ void GenesisVdp::WriteControlPort(uint16_t data)
 			_io.overscan = (data >> 3) & 1;
 			_dma.enable = (data >> 4) & 1;
 			_irq.vblank.enable = (data >> 5) & 1;
-			_irq.delay = H40() ? 3 : 2;
+			_irq.vblank.enableDelay = H40() ? 4 : 3;
 			_io.displayEnable = (data >> 6) & 1;
 			_vramMode = (data >> 7) & 1;
 			VblankCheck();
@@ -1139,32 +1186,26 @@ void GenesisVdp::WriteControlPort(uint16_t data)
 
 bool GenesisVdp::GetVblankIrq() const
 {
-	return _irq.vblank.enable && _irq.vblank.pending && !_irq.delay;
+	return _irq.vblank.sampledEnable && _irq.vblank.pending && !_irq.delay;
 }
 bool GenesisVdp::GetHblankIrq() const
 {
-	return _irq.hblank.enable && _irq.hblank.pending;
+	return _irq.hblank.sampledEnable && _irq.hblank.pending;
 }
 bool GenesisVdp::GetExternalIrq() const
 {
 	return _irq.external.enable && _irq.external.pending;
 }
 
-void GenesisVdp::AcknowledgeIrq(uint8_t level)
+void GenesisVdp::AcknowledgeIrq()
 {
-	if(level == 2) {
-		_irq.external.pending = 0;
-	}
-	//Level 4 ack = HBlank interrupt. Always clear HBlank pending.
-	//Previously this checked VBlank pending first and cleared VBlank instead,
-	//which caused VBlank ISR to never fire when HBlank preempted VBlank during
-	//the delay window (e.g., after M68K writes to VDP mode registers which
-	//set _irq.delay). This hung Comix Zone's fade effect.
-	if(level == 4) {
-		_irq.hblank.pending = 0;
-	}
-	if(level == 6 && _irq.vblank.enable) {
+	//The CPU has already sampled the interrupt level. The VDP checks its outputs again at IACK.
+	if(GetVblankIrq()) {
 		_irq.vblank.pending = 0;
+	} else if(GetHblankIrq()) {
+		_irq.hblank.pending = 0;
+	} else if(GetExternalIrq()) {
+		_irq.external.pending = 0;
 	}
 }
 
@@ -1175,8 +1216,9 @@ uint16_t GenesisVdp::VramReadWord(const uint16_t* vram, uint8_t mode, uint16_t a
 	if(mode == 0) {
 		return vram[address & 0x7FFF];
 	}
+	// In 128 KiB mode, word-address bit 0 selects the opposite physical byte lane.
 	uint16_t offset = (address >> 1 & 0x7E00) | (address & 0x01FE) | (address >> 9 & 1);
-	uint8_t data = vram[offset & 0x7FFF] >> ((address & 1) ? 0 : 8);
+	uint8_t data = vram[offset & 0x7FFF] >> ((address & 1) ? 8 : 0);
 	return data | (data << 8);
 }
 
@@ -1186,7 +1228,7 @@ void GenesisVdp::VramWriteWord(uint16_t* vram, uint8_t mode, uint16_t address, u
 		vram[address & 0x7FFF] = data;
 	} else {
 		uint16_t offset = (address >> 1 & 0x7E00) | (address & 0x01FE) | (address >> 9 & 1);
-		if(address & 1) {
+		if((address & 1) == 0) {
 			vram[offset & 0x7FFF] = (vram[offset & 0x7FFF] & 0xFF00) | (data & 0xFF);
 		} else {
 			vram[offset & 0x7FFF] = (vram[offset & 0x7FFF] & 0x00FF) | ((data & 0xFF) << 8);
@@ -1931,7 +1973,8 @@ void GenesisVdp::Sprite::MappingFetch(GenesisVdp& vdp, uint32_t)
 	if((d2 >> 12) & 1) {
 		y = (height - 1) - y;
 	}
-	y &= 31;
+	//A sprite spans up to four tile rows, each 16 lines tall in double-density mode.
+	y &= interlace ? 63 : 31;
 
 	mapping.address += (y >> (3 + interlace)) << (4 + interlace);
 	mapping.address += (y & (7 + interlace * 8)) << 1;
@@ -2054,6 +2097,8 @@ void GenesisVdp::Sprite::Scan(GenesisVdp& vdp)
 		if(visibleCount < LineObjectLimit(vdp.H40())) {
 			visible[visibleCount++] = id;
 		} else {
+			//The first excess Y match sets SO before X or pattern data is fetched.
+			overflow = 1;
 			visibleStop = 1;
 		}
 	}
@@ -2309,8 +2354,11 @@ uint32_t GenesisVdp::Hflip(uint32_t data)
 
 void GenesisVdp::Serialize(Serializer& s)
 {
-	if(!s.IsSaving() && !_emu->IsRunAheadFrame()) {
-		InvalidateDebugSnapshot();
+	if(!s.IsSaving()) {
+		_sealedFrame.reset();
+		if(!_emu->IsRunAheadFrame()) {
+			InvalidateDebugSnapshot();
+		}
 	}
 
 	SVArray(_vram, VRAMSize);
@@ -2380,6 +2428,17 @@ void GenesisVdp::Serialize(Serializer& s)
 	SV(_irq.vblank.pending);
 	SV(_irq.vblank.transitioned);
 	SV(_irq.delay);
+	if(!s.IsSaving() && s.GetFormat() != SerializeFormat::Map) {
+		//Older states only store the register values for the interrupt enables.
+		_irq.hblank.sampledEnable = _irq.hblank.enable;
+		_irq.vblank.sampledEnable = _irq.vblank.enable;
+		_irq.hblank.enableDelay = 0;
+		_irq.vblank.enableDelay = 0;
+	}
+	SV(_irq.hblank.sampledEnable);
+	SV(_irq.vblank.sampledEnable);
+	SV(_irq.hblank.enableDelay);
+	SV(_irq.vblank.enableDelay);
 
 	for(int i = 0; i < 4; i++) {
 		SVI(_fifo.slots[i].target);
