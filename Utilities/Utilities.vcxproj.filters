@@ -370,4 +370,399 @@
       <Filter>Audio</Filter>
     </ClCompile>
   </ItemGroup>
+  <ItemGroup>
+    <Filter Include="sljit">
+      <UniqueIdentifier>{65e5f290-ece2-45bb-a9ef-25098c45a6ae}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="sljit\sljit_src">
+      <UniqueIdentifier>{8edef9ad-4f5d-486c-874f-dcdb316ad3b1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Video\Granite">
+      <UniqueIdentifier>{69775633-bbd9-408f-b985-f30b1b3553ce}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Video\Granite\util">
+      <UniqueIdentifier>{aa045f6b-f609-4181-a84d-e913fda11efb}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Video\Granite\vulkan">
+      <UniqueIdentifier>{20dbfde6-f91d-44aa-b4ef-004989fcfdfa}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Video\Granite\vulkan\texture">
+      <UniqueIdentifier>{6b86a97c-d850-4da2-ae7d-a17c075d1dea}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Video\volk">
+      <UniqueIdentifier>{d33031fd-14c1-4928-ae5a-d9817e427f76}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Video\Vulkan-Headers">
+      <UniqueIdentifier>{c1bf3862-5947-474e-a069-d532173ace06}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Video\Vulkan-Headers\include">
+      <UniqueIdentifier>{47d15d6f-2700-4a15-906e-ddb1db33338a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Video\Vulkan-Headers\include\vk_video">
+      <UniqueIdentifier>{cc4caf70-bbe5-4034-8194-9a288dcd69e7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Video\Vulkan-Headers\include\vulkan">
+      <UniqueIdentifier>{d46a4f41-3684-42b1-8f18-b9d6070024c3}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="sljit\sljit_src\sljitConfig.h">
+      <Filter>sljit\sljit_src</Filter>
+    </ClInclude>
+    <ClInclude Include="sljit\sljit_src\sljitConfigCPU.h">
+      <Filter>sljit\sljit_src</Filter>
+    </ClInclude>
+    <ClInclude Include="sljit\sljit_src\sljitConfigInternal.h">
+      <Filter>sljit\sljit_src</Filter>
+    </ClInclude>
+    <ClInclude Include="sljit\sljit_src\sljitLir.h">
+      <Filter>sljit\sljit_src</Filter>
+    </ClInclude>
+    <ClInclude Include="sse2neon.h" />
+    <ClInclude Include="Video\Granite\util\aligned_alloc.hpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\util\arena_allocator.hpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\util\bitops.hpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\util\dynamic_array.hpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\util\enum_cast.hpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\util\environment.hpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\util\hash.hpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\util\intrusive_hash_map.hpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\util\intrusive_list.hpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\util\intrusive.hpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\util\logging.hpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\util\object_pool.hpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\util\read_write_lock.hpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\util\small_vector.hpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\util\stack_allocator.hpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\util\temporary_hashmap.hpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\util\thread_id.hpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\util\thread_name.hpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\util\timeline_trace_file.hpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\util\timer.hpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\buffer_pool.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\buffer.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\command_buffer.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\command_pool.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\context.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\cookie.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\descriptor_set.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\device_fossilize.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\device.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\event_manager.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\fence_manager.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\fence.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\format.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\image.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\indirect_layout.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\limits.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\memory_allocator.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\pipeline_event.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\query_pool.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\quirks.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\render_pass.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\sampler.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\semaphore_manager.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\semaphore.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\shader.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\texture\texture_format.hpp">
+      <Filter>Video\Granite\vulkan\texture</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\type_to_string.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\vulkan_common.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\vulkan_headers.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\vulkan_prerotate.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Granite\vulkan\wsi.hpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\volk\volk.h">
+      <Filter>Video\volk</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vk_video\vulkan_video_codec_av1std_decode.h">
+      <Filter>Video\Vulkan-Headers\include\vk_video</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vk_video\vulkan_video_codec_av1std.h">
+      <Filter>Video\Vulkan-Headers\include\vk_video</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vk_video\vulkan_video_codec_h264std_decode.h">
+      <Filter>Video\Vulkan-Headers\include\vk_video</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vk_video\vulkan_video_codec_h264std_encode.h">
+      <Filter>Video\Vulkan-Headers\include\vk_video</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vk_video\vulkan_video_codec_h264std.h">
+      <Filter>Video\Vulkan-Headers\include\vk_video</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vk_video\vulkan_video_codec_h265std_decode.h">
+      <Filter>Video\Vulkan-Headers\include\vk_video</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vk_video\vulkan_video_codec_h265std_encode.h">
+      <Filter>Video\Vulkan-Headers\include\vk_video</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vk_video\vulkan_video_codec_h265std.h">
+      <Filter>Video\Vulkan-Headers\include\vk_video</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vk_video\vulkan_video_codecs_common.h">
+      <Filter>Video\Vulkan-Headers\include\vk_video</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vk_icd.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vk_layer.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vk_platform.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vk_sdk_platform.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_android.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_beta.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_core.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_directfb.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_fuchsia.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_ggp.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_ios.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_macos.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_metal.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_screen.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_vi.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_wayland.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_win32.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_xcb.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_xlib_xrandr.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan_xlib.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="Video\Vulkan-Headers\include\vulkan\vulkan.h">
+      <Filter>Video\Vulkan-Headers\include\vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="xxhash.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="sljit\sljit_src\sljitLir.c">
+      <Filter>sljit\sljit_src</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\util\aligned_alloc.cpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\util\arena_allocator.cpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\util\environment.cpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\util\logging.cpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\util\thread_id.cpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\util\thread_name.cpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\util\timeline_trace_file.cpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\util\timer.cpp">
+      <Filter>Video\Granite\util</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\buffer_pool.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\buffer.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\command_buffer.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\command_pool.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\context.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\cookie.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\descriptor_set.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\device.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\event_manager.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\fence_manager.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\fence.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\image.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\indirect_layout.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\memory_allocator.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\pipeline_event.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\query_pool.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\render_pass.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\sampler.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\semaphore_manager.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\semaphore.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\shader.cpp">
+      <Filter>Video\Granite\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\Granite\vulkan\texture\texture_format.cpp">
+      <Filter>Video\Granite\vulkan\texture</Filter>
+    </ClCompile>
+    <ClCompile Include="Video\volk\volk.c">
+      <Filter>Video\volk</Filter>
+    </ClCompile>
+  </ItemGroup>
 </Project>

@@ -565,6 +565,11 @@ namespace Mesen.ViewModels
 					OnClick = () => OpenConfig(wnd, ConfigWindowTab.Ws)
 				},
 				new MainMenuAction() {
+					ActionType = ActionType.N64,
+					IsVisible = () => FolderHelper.SupportsN64,
+					OnClick = () => OpenConfig(wnd, ConfigWindowTab.N64)
+				},
+				new MainMenuAction() {
 					ActionType = ActionType.OtherConsoles,
 					OnClick = () => OpenConfig(wnd, ConfigWindowTab.OtherConsoles)
 				},
@@ -989,7 +994,7 @@ namespace Mesen.ViewModels
 			Func<bool> isSuperGameBoy = () => MainWindow.RomInfo.ConsoleType == ConsoleType.Snes && MainWindow.RomInfo.Format == RomFormat.Gb;
 			Func<bool> isNesFormat = () => MainWindow.RomInfo.ConsoleType == ConsoleType.Nes && (MainWindow.RomInfo.Format == RomFormat.iNes || MainWindow.RomInfo.Format == RomFormat.VsSystem || MainWindow.RomInfo.Format == RomFormat.VsDualSystem);
 
-			Func<bool> canDebugGame = () => IsGameRunning;
+			Func<bool> canDebugGame = () => IsGameRunning && MainWindow.RomInfo.ConsoleType != ConsoleType.N64;
 			Func<bool> canViewGenesis = () => IsGameRunning && RomInfo.ConsoleType == ConsoleType.Genesis;
 
 			DebugMenuItems = new List<object>() {

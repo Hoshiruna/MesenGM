@@ -33,6 +33,7 @@ private:
 	GbaConfig _gba;
 	WsConfig _ws;
 	GenesisConfig _genesis;
+	shared_ptr<const N64Config> _n64 = std::make_shared<N64Config>();
 
 	atomic<uint32_t> _flags;
 	atomic<uint64_t> _debuggerFlags;
@@ -105,6 +106,8 @@ public:
 
 	void SetGenesisConfig(GenesisConfig& config);
 	GenesisConfig& GetGenesisConfig();
+	void SetN64Config(const N64Config& config);
+	shared_ptr<const N64Config> GetN64Config() const;
 
 	void SetGameConfig(GameConfig& config);
 	GameConfig& GetGameConfig();

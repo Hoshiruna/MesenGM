@@ -687,6 +687,24 @@
 			<Control ID="colBinding1">Keys</Control>
 		</Form>
 
+		<Form ID="N64ConfigView">
+			<Control ID="tpgInput">Input</Control>
+			<Control ID="tpgVideo">Video</Control>
+			<Control ID="grpControllers">Controllers</Control>
+			<Control ID="lblController1">Port 1</Control>
+			<Control ID="lblBindings">Use Setup to edit the four binding sets. All sets work together. Bind each stick direction separately to keep analog movement.</Control>
+			<Control ID="grpRendering">Vulkan rendering</Control>
+			<Control ID="btnNative">Native (1×)</Control>
+			<Control ID="btnHd">HD (4×)</Control>
+			<Control ID="lblResolution">Internal resolution</Control>
+			<Control ID="lblReload">Reload the game to apply a new resolution. Higher scales use more GPU memory.</Control>
+			<Control ID="grpVi">Video interface (VI) filters</Control>
+			<Control ID="chkAntiAliasing">Anti-aliasing</Control>
+			<Control ID="chkBilinear">Bilinear interpolation</Control>
+			<Control ID="chkDivot">Divot filter</Control>
+			<Control ID="chkDither">Dither removal</Control>
+		</Form>
+
 		<Form ID="GenesisConfigView">
 			<Control ID="tpgGeneral">General</Control>
 			<Control ID="tpgAudio">Audio</Control>
@@ -721,6 +739,7 @@
 			<Control ID="tabPcEngine">PC Engine</Control>
 			<Control ID="tabSms">SMS</Control>
 			<Control ID="tabGenesis">Genesis</Control>
+			<Control ID="tabN64">Nintendo 64</Control>
 			<Control ID="tabWs">WonderSwan</Control>
 			<Control ID="tabOtherConsoles">Other systems</Control>
 			<Control ID="tabPreferences">Preferences</Control>
@@ -1130,6 +1149,7 @@
 			<Control ID="lblPcEngine">PC Engine</Control>
 			<Control ID="lblSms">SMS</Control>
 			<Control ID="lblGenesis">Genesis</Control>
+			<Control ID="lblN64">Nintendo 64</Control>
 			<Control ID="lblWs">WonderSwan</Control>
 		</Form>
 		
@@ -2074,6 +2094,32 @@ E
 			<Value ID="RecordTape">Start Recording Tape To File</Value>
 			<Value ID="StopRecordTape">Stop Recording Tape</Value>
 		</Enum>
+		<Enum ID="N64ResolutionScale">
+			<Value ID="Native">1× (native)</Value>
+			<Value ID="Double">2×</Value>
+			<Value ID="Quadruple">4×</Value>
+			<Value ID="Octuple">8×</Value>
+		</Enum>
+		<Enum ID="N64Button">
+			<Value ID="A">A</Value>
+			<Value ID="B">B</Value>
+			<Value ID="Z">Z</Value>
+			<Value ID="Start">Start</Value>
+			<Value ID="L">L</Value>
+			<Value ID="R">R</Value>
+			<Value ID="Up">D-pad Up</Value>
+			<Value ID="CUp">C Up</Value>
+			<Value ID="StickUp">Stick Up</Value>
+			<Value ID="Down">D-pad Down</Value>
+			<Value ID="CDown">C Down</Value>
+			<Value ID="StickDown">Stick Down</Value>
+			<Value ID="Left">D-pad Left</Value>
+			<Value ID="CLeft">C Left</Value>
+			<Value ID="StickLeft">Stick Left</Value>
+			<Value ID="Right">D-pad Right</Value>
+			<Value ID="CRight">C Right</Value>
+			<Value ID="StickRight">Stick Right</Value>
+		</Enum>
 		<Enum ID="ControllerType">
 			<Value ID="None">None</Value>
 			<Value ID="SnesController">SNES Controller</Value>
@@ -2131,6 +2177,7 @@ E
 			<Value ID="SmsController">SMS Controller</Value>
 			<Value ID="SmsLightPhaser">Light Phaser</Value>
 			<Value ID="ColecoVisionController">ColecoVision Controller</Value>
+			<Value ID="N64Controller">Nintendo 64 Controller</Value>
 			<Value ID="GenesisController">Genesis 3-Button Controller</Value>
 			<Value ID="GenesisController6Buttons">Genesis 6-Button Controller</Value>
 		</Enum>
@@ -2915,6 +2962,8 @@ E
 			<Value ID="Ymf288AdpcmRom">YFM288 ADPCM ROM (EPSM)</Value>
 			<Value ID="SmsBootRom">Master System - Boot ROM</Value>
 			<Value ID="GgBootRom">Game Gear - Boot ROM</Value>
+			<Value ID="N64PifNtsc">Nintendo 64 - PIF ROM (NTSC)</Value>
+			<Value ID="N64PifPal">Nintendo 64 - PIF ROM (PAL)</Value>
 		</Enum>
 
 		<Enum ID="CpuType">
@@ -2933,6 +2982,7 @@ E
 			<Value ID="Ws">WS</Value>
 			<Value ID="GenesisM68K">68000</Value>
 			<Value ID="GenesisZ80">Z80</Value>
+			<Value ID="Vr4300">VR4300</Value>
 		</Enum>
 		
 		<Enum ID="MemoryType">
@@ -3779,6 +3829,7 @@ E
 			<Value ID="PcEngine">PC Engine</Value>
 			<Value ID="Sms">SMS</Value>
 			<Value ID="Genesis">Genesis</Value>
+			<Value ID="N64">Nintendo 64</Value>
 			<Value ID="Ws">WonderSwan</Value>
 			<Value ID="OtherConsoles">Other systems</Value>
 

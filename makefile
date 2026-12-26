@@ -135,10 +135,12 @@ else
 endif
 
 
-CORESRC := $(shell find Core -name '*.cpp')
+CORESRC := $(filter-out Core/N64/%,$(shell find Core -name '*.cpp'))
 COREOBJ := $(CORESRC:.cpp=.o)
 
-UTILSRC := $(shell find Utilities -name '*.cpp' -o -name '*.c')
+# These libraries are built with the N64 core on Windows x64.
+N64LIBS := Utilities/sljit/% Utilities/Video/Granite/% Utilities/Video/volk/% Utilities/Video/Vulkan-Headers/%
+UTILSRC := $(filter-out $(N64LIBS),$(shell find Utilities -name '*.cpp' -o -name '*.c'))
 UTILOBJ := $(addsuffix .o,$(basename $(UTILSRC)))
 
 SDLSRC := $(shell find Sdl -name '*.cpp')

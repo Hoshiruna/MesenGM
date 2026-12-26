@@ -132,7 +132,7 @@ bool ShortcutKeyHandler::IsShortcutAllowed(EmulatorShortcut shortcut, uint32_t s
 		case EmulatorShortcut::Rewind:
 		case EmulatorShortcut::RewindTenSecs:
 		case EmulatorShortcut::RewindOneMin:
-			return isRunning && !isNetplayClient && !isMovieRecording;
+			return isRunning && _emu->SupportsSaveStates() && !isNetplayClient && !isMovieRecording;
 
 		case EmulatorShortcut::IncreaseSpeed:
 		case EmulatorShortcut::DecreaseSpeed:
@@ -158,7 +158,7 @@ bool ShortcutKeyHandler::IsShortcutAllowed(EmulatorShortcut shortcut, uint32_t s
 			return isRunning;
 
 		case EmulatorShortcut::ToggleCheats:
-			return !isNetplayClient && !isMovieActive;
+			return (!isRunning || _emu->GetConsoleType() != ConsoleType::N64) && !isNetplayClient && !isMovieActive;
 
 		case EmulatorShortcut::SelectSaveSlot1:
 		case EmulatorShortcut::SelectSaveSlot2:
@@ -185,7 +185,7 @@ bool ShortcutKeyHandler::IsShortcutAllowed(EmulatorShortcut shortcut, uint32_t s
 		case EmulatorShortcut::SaveStateDialog:
 		case EmulatorShortcut::SaveStateToFile:
 		case EmulatorShortcut::SaveState:
-			return isRunning;
+			return isRunning && _emu->SupportsSaveStates();
 
 		case EmulatorShortcut::LoadStateSlot1:
 		case EmulatorShortcut::LoadStateSlot2:
@@ -202,7 +202,7 @@ bool ShortcutKeyHandler::IsShortcutAllowed(EmulatorShortcut shortcut, uint32_t s
 		case EmulatorShortcut::LoadStateFromFile:
 		case EmulatorShortcut::LoadState:
 		case EmulatorShortcut::LoadLastSession:
-			return isRunning && !isNetplayClient && !isMovieActive;
+			return isRunning && _emu->SupportsSaveStates() && !isNetplayClient && !isMovieActive;
 
 		case EmulatorShortcut::InputBarcode:
 			if(isRunning && !isNetplayClient && !isMoviePlaying) {
@@ -235,6 +235,9 @@ bool ShortcutKeyHandler::IsShortcutAllowed(EmulatorShortcut shortcut, uint32_t s
 		}
 	}
 
+	if(shortcut == EmulatorShortcut::ToggleRecordMovie && isRunning && !_emu->SupportsSaveStates()) {
+		return false;
+	}
 	ShortcutState state = _emu->IsShortcutAllowed(shortcut, shortcutParam);
 	if(state == ShortcutState::Default) {
 		return shortcut < EmulatorShortcut::InputBarcode;

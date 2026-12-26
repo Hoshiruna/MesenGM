@@ -34,7 +34,9 @@ enum class FirmwareType
 	SwanCrystal,
 	Ymf288AdpcmRom,
 	SmsBootRom,
-	GgBootRom
+	GgBootRom,
+	N64PifNtsc,
+	N64PifPal
 };
 
 struct MissingFirmwareMessage
@@ -127,6 +129,24 @@ private:
 	}
 
 public:
+	static bool LoadRequiredFirmware(Emulator* emu, FirmwareType type, const char* filename, uint32_t size, vector<uint8_t>& out)
+	{
+		if(AttemptLoadFirmware(out, filename, size) && out.size() == size) {
+			return true;
+		}
+		if(!emu) {
+			return false;
+		}
+
+		MissingFirmwareMessage msg(filename, type, size);
+		emu->GetNotificationManager()->SendNotification(ConsoleNotificationType::MissingFirmware, &msg);
+		if(AttemptLoadFirmware(out, filename, size) && out.size() == size) {
+			return true;
+		}
+		MessageManager::DisplayMessage("Error", string("Could not load firmware file: ") + filename);
+		return false;
+	}
+
 	static bool LoadDspFirmware(Emulator* emu, FirmwareType type, string combinedFilename, string splitFilenameProgram, string splitFilenameData, vector<uint8_t>& programRom, vector<uint8_t>& dataRom, vector<uint8_t>& embeddedFirmware, uint32_t programSize = 0x1800, uint32_t dataSize = 0x800)
 	{
 		if(embeddedFirmware.size() == programSize + dataSize) {
