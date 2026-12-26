@@ -21,11 +21,13 @@ namespace Mesen.ViewModels
 		[ObservableProperty] public partial PceConfigViewModel? PcEngine { get; set; }
 		[ObservableProperty] public partial SmsConfigViewModel? Sms { get; set; }
 		[ObservableProperty] public partial GenesisConfigViewModel? Genesis { get; set; }
+		[ObservableProperty] public partial N64ConfigViewModel? N64 { get; set; }
 		[ObservableProperty] public partial WsConfigViewModel? Ws { get; set; }
 		[ObservableProperty] public partial OtherConsolesConfigViewModel? OtherConsoles { get; set; }
 
 		[ObservableProperty] public partial ConfigWindowTab SelectedIndex { get; set; }
 		public bool AlwaysOnTop { get; }
+		public bool SupportsN64 => FolderHelper.SupportsN64;
 
 		[Obsolete("For designer only")]
 		public ConfigViewModel() : this(ConfigWindowTab.Audio) { }
@@ -62,6 +64,7 @@ namespace Mesen.ViewModels
 				case ConfigWindowTab.PcEngine: PcEngine ??= AddDisposable(new PceConfigViewModel()); break;
 				case ConfigWindowTab.Sms: Sms ??= AddDisposable(new SmsConfigViewModel()); break;
 				case ConfigWindowTab.Genesis: Genesis ??= AddDisposable(new GenesisConfigViewModel()); break;
+				case ConfigWindowTab.N64: N64 ??= AddDisposable(new N64ConfigViewModel()); break;
 				case ConfigWindowTab.Ws: Ws ??= AddDisposable(new WsConfigViewModel()); break;
 				case ConfigWindowTab.OtherConsoles: OtherConsoles ??= AddDisposable(new OtherConsolesConfigViewModel()); break;
 
@@ -92,6 +95,7 @@ namespace Mesen.ViewModels
 			ConfigManager.Config.PcEngine = PcEngine?.OriginalConfig ?? ConfigManager.Config.PcEngine;
 			ConfigManager.Config.Sms = Sms?.OriginalConfig ?? ConfigManager.Config.Sms;
 			ConfigManager.Config.Genesis = Genesis?.OriginalConfig ?? ConfigManager.Config.Genesis;
+			ConfigManager.Config.N64 = N64?.OriginalConfig ?? ConfigManager.Config.N64;
 			ConfigManager.Config.Cv = OtherConsoles?.CvOriginalConfig ?? ConfigManager.Config.Cv;
 			ConfigManager.Config.ApplyConfig();
 			ConfigManager.Config.Save();
@@ -112,6 +116,7 @@ namespace Mesen.ViewModels
 				PcEngine?.OriginalConfig.IsIdentical(ConfigManager.Config.PcEngine) == false ||
 				Sms?.OriginalConfig.IsIdentical(ConfigManager.Config.Sms) == false ||
 				Genesis?.OriginalConfig.IsIdentical(ConfigManager.Config.Genesis) == false ||
+				N64?.OriginalConfig.IsIdentical(ConfigManager.Config.N64) == false ||
 				Ws?.OriginalConfig.IsIdentical(ConfigManager.Config.Ws) == false ||
 				OtherConsoles?.CvOriginalConfig.IsIdentical(ConfigManager.Config.Cv) == false
 			);
@@ -133,8 +138,9 @@ namespace Mesen.ViewModels
 		Sms = 10,
 		Genesis = 11,
 		Ws = 12,
-		OtherConsoles = 13,
+		N64 = 13,
+		OtherConsoles = 14,
 		//separator
-		Preferences = 15
+		Preferences = 16
 	}
 }

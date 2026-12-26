@@ -15,6 +15,7 @@ namespace Mesen.Interop
 				ConsoleType.Gba => CpuType.Gba,
 				ConsoleType.Ws => CpuType.Ws,
 				ConsoleType.Genesis => CpuType.GenesisM68K,
+				ConsoleType.N64 => CpuType.Vr4300,
 				_ => throw new Exception("Invalid type")
 			};
 		}
@@ -25,6 +26,7 @@ namespace Mesen.Interop
 				ConsoleType.Gba => false,
 				ConsoleType.Ws => false,
 				ConsoleType.Genesis => false,
+				ConsoleType.N64 => false,
 				_ => true
 			};
 		}

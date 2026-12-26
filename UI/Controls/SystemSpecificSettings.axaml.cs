@@ -70,6 +70,17 @@ namespace Mesen.Controls
 			NavigateTo(ConfigWindowTab.Genesis);
 		}
 
+		private void OnClickN64(object sender, RoutedEventArgs e)
+		{
+			NavigateTo(ConfigWindowTab.N64);
+		}
+
+		protected override void OnLoaded(RoutedEventArgs e)
+		{
+			base.OnLoaded(e);
+			this.GetControl<ButtonWithIcon>("N64Button").IsVisible = FolderHelper.SupportsN64 && ConfigType is ConfigType.Input or ConfigType.Video;
+		}
+
 		private void OnClickWs(object sender, RoutedEventArgs e)
 		{
 			NavigateTo(ConfigWindowTab.Ws);
@@ -156,6 +167,12 @@ namespace Mesen.Controls
 								ConfigType.Video => GenesisConfigTab.Video,
 								_ => GenesisConfigTab.General,
 							};
+						}
+						break;
+
+					case ConfigWindowTab.N64:
+						if(cfg.N64 != null) {
+							cfg.N64.SelectedTab = ConfigType == ConfigType.Video ? N64ConfigTab.Video : N64ConfigTab.Input;
 						}
 						break;
 

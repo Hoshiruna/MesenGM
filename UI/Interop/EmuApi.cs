@@ -210,7 +210,8 @@ namespace Mesen.Interop
 		Gba,
 
 		Ws,
-		Genesis
+		Genesis,
+		N64
 	}
 
 	public enum ConsoleType
@@ -223,6 +224,7 @@ namespace Mesen.Interop
 		Gba = 5,
 		Ws = 6,
 		Genesis = 7,
+		N64 = 8,
 	}
 
 	public enum ByteCodeFormat
@@ -317,7 +319,9 @@ namespace Mesen.Interop
 		SwanCrystal,
 		Ymf288AdpcmRom,
 		SmsBootRom,
-		GgBootRom
+		GgBootRom,
+		N64PifNtsc,
+		N64PifPal
 	}
 
 	public struct MissingFirmwareMessage

@@ -37,6 +37,7 @@ void EmuSettings::CopySettings(EmuSettings& src)
 	SetGbaConfig(src._gba);
 	SetWsConfig(src._ws);
 	SetGenesisConfig(src._genesis);
+	SetN64Config(*src.GetN64Config());
 
 	_shader = src._shader;
 }
@@ -360,6 +361,16 @@ GenesisConfig& EmuSettings::GetGenesisConfig()
 	return _genesis;
 }
 
+void EmuSettings::SetN64Config(const N64Config& config)
+{
+	std::atomic_store(&_n64, std::make_shared<const N64Config>(config));
+}
+
+shared_ptr<const N64Config> EmuSettings::GetN64Config() const
+{
+	return std::atomic_load(&_n64);
+}
+
 void EmuSettings::SetGameConfig(GameConfig& config)
 {
 	_game = config;
@@ -558,6 +569,9 @@ double EmuSettings::GetAspectRatio(ConsoleRegion region, FrameInfo baseFrameSize
 
 		//For auto, ntsc and pal, these are PAR ratios, so multiply them with the base screen's aspect ratio to get the expected screen aspect ratio
 		case VideoAspectRatio::Auto:
+			if(_emu->GetConsoleType() == ConsoleType::N64) {
+				return 4.0 / 3.0;
+			}
 			if(_emu->GetConsoleType() == ConsoleType::Gameboy || _emu->GetConsoleType() == ConsoleType::Gba || _emu->GetConsoleType() == ConsoleType::Ws) {
 				//GB/GBA/WS shouldn't use NTSC/PAL aspect ratio when in auto mode
 				return screenAspectRatio;

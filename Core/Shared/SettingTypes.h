@@ -279,7 +279,8 @@ enum class ControllerType
 	Pcv2Controller,
 
 	GenesisController,
-	GenesisController6Buttons
+	GenesisController6Buttons,
+	N64Controller
 };
 
 struct KeyMapping
@@ -404,7 +405,8 @@ enum class ConsoleType
 	Sms = 4,
 	Gba = 5,
 	Ws = 6,
-	Genesis = 7
+	Genesis = 7,
+	N64 = 8
 };
 
 enum class GameboyModel
@@ -830,6 +832,16 @@ enum class WsAudioMode : uint8_t
 {
 	Headphones,
 	Speakers
+};
+
+struct N64Config
+{
+	ControllerConfig Port1;
+	uint32_t ResolutionScale = 1;
+	bool AntiAliasing = true;
+	bool Bilinear = true;
+	bool Divot = true;
+	bool DitherFilter = true;
 };
 
 enum class GenesisModel

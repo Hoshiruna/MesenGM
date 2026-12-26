@@ -300,6 +300,12 @@
     <Compile Update="Views\GenesisConfigView.axaml.cs">
       <DependentUpon>GenesisConfigView.axaml</DependentUpon>
     </Compile>
+    <Compile Update="Views\N64ControllerView.axaml.cs">
+      <DependentUpon>N64ControllerView.axaml</DependentUpon>
+    </Compile>
+    <Compile Update="Views\N64ConfigView.axaml.cs">
+      <DependentUpon>N64ConfigView.axaml</DependentUpon>
+    </Compile>
     <Compile Update="Views\WsConfigView.axaml.cs">
       <DependentUpon>WsConfigView.axaml</DependentUpon>
     </Compile>

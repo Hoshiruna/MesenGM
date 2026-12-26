@@ -1,0 +1,25 @@
+<UserControl
+	xmlns="https://github.com/avaloniaui"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:vm="using:Mesen.ViewModels"
+	xmlns:c="using:Mesen.Controls"
+	x:DataType="vm:KeyMappingViewModel"
+	x:Class="Mesen.Views.N64ControllerView"
+>
+	<ItemsControl ItemsSource="{Binding CustomKeys}" Margin="4">
+		<ItemsControl.ItemsPanel>
+			<ItemsPanelTemplate>
+				<UniformGrid Columns="2" />
+			</ItemsPanelTemplate>
+		</ItemsControl.ItemsPanel>
+		<ItemsControl.ItemTemplate>
+			<DataTemplate x:DataType="vm:CustomKeyMapping">
+				<Grid ColumnDefinitions="Auto,*" Margin="8 2">
+					<TextBlock Text="{Binding Name}" MinWidth="86" VerticalAlignment="Center" />
+					<c:KeyBindingButton Grid.Column="1" MinWidth="125" KeyBinding="{Binding KeyMapping}"
+						HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+				</Grid>
+			</DataTemplate>
+		</ItemsControl.ItemTemplate>
+	</ItemsControl>
+</UserControl>

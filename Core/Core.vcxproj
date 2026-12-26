@@ -1382,6 +1382,185 @@
       <OptimizeReferences>true</OptimizeReferences>
     </Link>
   </ItemDefinitionGroup>
+  <PropertyGroup Condition="'$(Platform)'=='x64'">
+    <N64Libraries>$(ProjectDir)..\Utilities</N64Libraries>
+    <N64VideoLibraries>$(N64Libraries)\Video</N64VideoLibraries>
+    <N64VulkanIncludes>$(N64VideoLibraries)\volk;$(N64VideoLibraries)\Granite\vulkan;$(N64VideoLibraries)\Vulkan-Headers\include;$(N64VideoLibraries)\Granite\util</N64VulkanIncludes>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Platform)'=='x64'">
+    <ClInclude Include="N64\Graphics\N64CommandProcessor.h" />
+    <ClInclude Include="N64\Graphics\N64CommandRing.h" />
+    <ClInclude Include="N64\Graphics\N64GpuWorker.h" />
+    <ClInclude Include="N64\Graphics\N64Graphics.h" />
+    <ClInclude Include="N64\Graphics\N64LookupTables.h" />
+    <ClInclude Include="N64\Graphics\N64Rasterizer.h" />
+    <ClInclude Include="N64\Graphics\N64RdpState.h" />
+    <ClInclude Include="N64\Graphics\N64RdpTrace.h" />
+    <ClInclude Include="N64\Graphics\N64RdpTypes.h" />
+    <ClInclude Include="N64\Graphics\N64Scanout.h" />
+    <ClInclude Include="N64\Graphics\Shaders\N64Shaders.h" />
+    <ClInclude Include="N64\N64AudioInterface.h" />
+    <ClInclude Include="N64\N64AudioResampler.h" />
+    <ClInclude Include="N64\N64Bus.h" />
+    <ClInclude Include="N64\N64Cartridge.h" />
+    <ClInclude Include="N64\N64CartridgeMemory.h" />
+    <ClInclude Include="N64\N64Cic.h" />
+    <ClInclude Include="N64\N64Console.h" />
+    <ClInclude Include="N64\N64ControlManager.h" />
+    <ClInclude Include="N64\N64Input.h" />
+    <ClInclude Include="N64\N64InterruptController.h" />
+    <ClInclude Include="N64\N64Joybus.h" />
+    <ClInclude Include="N64\N64PeripheralInterface.h" />
+    <ClInclude Include="N64\N64Pif.h" />
+    <ClInclude Include="N64\N64Platform.h" />
+    <ClInclude Include="N64\N64Processors.h" />
+    <ClInclude Include="N64\N64Rdram.h" />
+    <ClInclude Include="N64\N64RdramInterface.h" />
+    <ClInclude Include="N64\N64Scheduler.h" />
+    <ClInclude Include="N64\N64SerialInterface.h" />
+    <ClInclude Include="N64\N64System.h" />
+    <ClInclude Include="N64\N64Video.h" />
+    <ClInclude Include="N64\Processors\N64CodeCache.h" />
+    <ClInclude Include="N64\Processors\N64Cpu.h" />
+    <ClInclude Include="N64\Processors\N64CpuBus.inl" />
+    <ClInclude Include="N64\Processors\N64CpuContext.inl" />
+    <ClInclude Include="N64\Processors\N64CpuCop0.inl" />
+    <ClInclude Include="N64\Processors\N64CpuCop2.inl" />
+    <ClInclude Include="N64\Processors\N64CpuDataCache.inl" />
+    <ClInclude Include="N64\Processors\N64CpuDecode.inl" />
+    <ClInclude Include="N64\Processors\N64CpuExceptions.inl" />
+    <ClInclude Include="N64\Processors\N64CpuFloat.inl" />
+    <ClInclude Include="N64\Processors\N64CpuFloatMath.inl" />
+    <ClInclude Include="N64\Processors\N64CpuInteger.inl" />
+    <ClInclude Include="N64\Processors\N64CpuJit.inl" />
+    <ClInclude Include="N64\Processors\N64CpuMemory.inl" />
+    <ClInclude Include="N64\Processors\N64CpuTlb.inl" />
+    <ClInclude Include="N64\Processors\N64FloatEnvironment.h" />
+    <ClInclude Include="N64\Processors\N64Jit.h" />
+    <ClInclude Include="N64\Processors\N64JitCalls.inl" />
+    <ClInclude Include="N64\Processors\N64JitConstants.inl" />
+    <ClInclude Include="N64\Processors\N64JitInstructions.inl" />
+    <ClInclude Include="N64\Processors\N64ProcessorContext.h" />
+    <ClInclude Include="N64\Processors\N64Register.h" />
+    <ClInclude Include="N64\Processors\N64Rsp.h" />
+    <ClInclude Include="N64\Processors\N64RspCop0.inl" />
+    <ClInclude Include="N64\Processors\N64RspDecode.inl" />
+    <ClInclude Include="N64\Processors\N64RspDependencies.inl" />
+    <ClInclude Include="N64\Processors\N64RspDma.inl" />
+    <ClInclude Include="N64\Processors\N64RspJit.inl" />
+    <ClInclude Include="N64\Processors\N64RspMemory.h" />
+    <ClInclude Include="N64\Processors\N64RspRegisters.inl" />
+    <ClInclude Include="N64\Processors\N64RspScalar.inl" />
+    <ClInclude Include="N64\Processors\N64RspVector.inl" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Platform)'=='x64'">
+    <None Include="N64\Graphics\Shaders\binning.glsl" />
+    <None Include="N64\Graphics\Shaders\blender.glsl" />
+    <None Include="N64\Graphics\Shaders\clamping.glsl" />
+    <None Include="N64\Graphics\Shaders\clear_indirect_buffer.comp" />
+    <None Include="N64\Graphics\Shaders\clear_super_sampled_write_mask.comp" />
+    <None Include="N64\Graphics\Shaders\clear_write_mask.comp" />
+    <None Include="N64\Graphics\Shaders\combiner.glsl" />
+    <None Include="N64\Graphics\Shaders\Compile.py" />
+    <None Include="N64\Graphics\Shaders\coverage.glsl" />
+    <None Include="N64\Graphics\Shaders\data_structures_buffers.glsl" />
+    <None Include="N64\Graphics\Shaders\data_structures.glsl" />
+    <None Include="N64\Graphics\Shaders\debug.glsl" />
+    <None Include="N64\Graphics\Shaders\depth_blend.comp" />
+    <None Include="N64\Graphics\Shaders\depth_test.glsl" />
+    <None Include="N64\Graphics\Shaders\dither.glsl" />
+    <None Include="N64\Graphics\Shaders\extract_vram.comp" />
+    <None Include="N64\Graphics\Shaders\fb_formats.glsl" />
+    <None Include="N64\Graphics\Shaders\fullscreen.vert" />
+    <None Include="N64\Graphics\Shaders\interpolation.glsl" />
+    <None Include="N64\Graphics\Shaders\load_attribute_setup.glsl" />
+    <None Include="N64\Graphics\Shaders\load_depth_blend_state.glsl" />
+    <None Include="N64\Graphics\Shaders\load_derived_setup.glsl" />
+    <None Include="N64\Graphics\Shaders\load_scissor_state.glsl" />
+    <None Include="N64\Graphics\Shaders\load_span_offsets.glsl" />
+    <None Include="N64\Graphics\Shaders\load_span_setup.glsl" />
+    <None Include="N64\Graphics\Shaders\load_static_raster_state.glsl" />
+    <None Include="N64\Graphics\Shaders\load_tile_info.glsl" />
+    <None Include="N64\Graphics\Shaders\load_triangle_setup.glsl" />
+    <None Include="N64\Graphics\Shaders\masked_rdram_resolve.comp" />
+    <None Include="N64\Graphics\Shaders\memory_interfacing.glsl" />
+    <None Include="N64\Graphics\Shaders\noise.glsl" />
+    <None Include="N64\Graphics\Shaders\perspective.glsl" />
+    <None Include="N64\Graphics\Shaders\Programs.json" />
+    <None Include="N64\Graphics\Shaders\rasterizer.comp" />
+    <None Include="N64\Graphics\Shaders\shading.glsl" />
+    <None Include="N64\Graphics\Shaders\small_types.glsl" />
+    <None Include="N64\Graphics\Shaders\span_setup.comp" />
+    <None Include="N64\Graphics\Shaders\store_span_setup.glsl" />
+    <None Include="N64\Graphics\Shaders\texture.glsl" />
+    <None Include="N64\Graphics\Shaders\tile_binning_combined.comp" />
+    <None Include="N64\Graphics\Shaders\tmem_update.comp" />
+    <None Include="N64\Graphics\Shaders\ubershader.comp" />
+    <None Include="N64\Graphics\Shaders\update_upscaled_domain_post.comp" />
+    <None Include="N64\Graphics\Shaders\update_upscaled_domain_pre.comp" />
+    <None Include="N64\Graphics\Shaders\update_upscaled_domain_resolve.comp" />
+    <None Include="N64\Graphics\Shaders\vi_blend_fields.frag" />
+    <None Include="N64\Graphics\Shaders\vi_debug.glsl" />
+    <None Include="N64\Graphics\Shaders\vi_deinterlace.frag" />
+    <None Include="N64\Graphics\Shaders\vi_deinterlace.vert" />
+    <None Include="N64\Graphics\Shaders\vi_divot.frag" />
+    <None Include="N64\Graphics\Shaders\vi_fetch.frag" />
+    <None Include="N64\Graphics\Shaders\vi_scale.frag" />
+    <None Include="N64\Graphics\Shaders\vi_status.glsl" />
+    <None Include="N64\Graphics\Shaders\z_encode.glsl" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Platform)'=='x64'">
+    <ClCompile Include="N64\Graphics\N64CommandProcessor.cpp" />
+    <ClCompile Include="N64\Graphics\N64CommandRing.cpp" />
+    <ClCompile Include="N64\Graphics\N64Graphics.cpp" />
+    <ClCompile Include="N64\Graphics\N64Rasterizer.cpp" />
+    <ClCompile Include="N64\Graphics\N64RdpTrace.cpp" />
+    <ClCompile Include="N64\Graphics\N64Scanout.cpp" />
+    <ClCompile Include="N64\Graphics\N64Vulkan.cpp" />
+    <ClCompile Include="N64\N64AudioInterface.cpp" />
+    <ClCompile Include="N64\N64AudioResampler.cpp" />
+    <ClCompile Include="N64\N64Bus.cpp" />
+    <ClCompile Include="N64\N64Cartridge.cpp" />
+    <ClCompile Include="N64\N64CartridgeMemory.cpp" />
+    <ClCompile Include="N64\N64Cic.cpp" />
+    <ClCompile Include="N64\N64Console.cpp" />
+    <ClCompile Include="N64\N64ControlManager.cpp" />
+    <ClCompile Include="N64\N64InterruptController.cpp" />
+    <ClCompile Include="N64\N64Joybus.cpp" />
+    <ClCompile Include="N64\N64PeripheralInterface.cpp" />
+    <ClCompile Include="N64\N64Pif.cpp" />
+    <ClCompile Include="N64\N64Platform.cpp" />
+    <ClCompile Include="N64\N64Processors.cpp" />
+    <ClCompile Include="N64\N64Rdram.cpp" />
+    <ClCompile Include="N64\N64RdramInterface.cpp" />
+    <ClCompile Include="N64\N64Scheduler.cpp" />
+    <ClCompile Include="N64\N64SerialInterface.cpp" />
+    <ClCompile Include="N64\N64System.cpp" />
+    <ClCompile Include="N64\N64Video.cpp" />
+    <ClCompile Include="N64\Processors\N64CodeCache.cpp" />
+    <ClCompile Include="N64\Processors\N64Cpu.cpp" />
+    <ClCompile Include="N64\Processors\N64Rsp.cpp" />
+    <ClCompile Update="N64\Graphics\N64CommandProcessor.cpp;
+                       N64\Graphics\N64CommandRing.cpp;
+                       N64\Graphics\N64Rasterizer.cpp;
+                       N64\Graphics\N64RdpTrace.cpp;
+                       N64\Graphics\N64Scanout.cpp;
+                       N64\Graphics\N64Vulkan.cpp;
+                       N64\N64Platform.cpp;
+                       N64\N64Processors.cpp;
+                       N64\Processors\N64CodeCache.cpp;
+                       N64\Processors\N64Cpu.cpp;
+                       N64\Processors\N64Rsp.cpp">
+      <AdditionalIncludeDirectories>$(N64VulkanIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ObjectFileName>$(IntDir)n64_%(Filename).obj</ObjectFileName>
+      <WarningLevel>Level3</WarningLevel>
+      <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
+      <DisableLanguageExtensions>false</DisableLanguageExtensions>
+      <AdditionalOptions>/bigobj /utf-8 /external:I"$(N64Libraries)\sljit" /external:I"$(N64VideoLibraries)\Granite" /external:I"$(N64VideoLibraries)\volk" /external:I"$(N64VideoLibraries)\Vulkan-Headers" %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

@@ -80,6 +80,9 @@ namespace Mesen.Windows
 
 		public SelectBinFileConsoleTypeViewModel(ResourcePath romPath)
 		{
+			if(FolderHelper.SupportsN64) {
+				ConsoleTypes.Add(new(ConsoleType.N64, "Nintendo 64 (experimental)"));
+			}
 			FileName = Path.GetFileName(romPath.FileName);
 			SelectedConsoleType = ConsoleTypes[0];
 		}

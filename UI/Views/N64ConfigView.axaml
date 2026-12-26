@@ -1,0 +1,53 @@
+<UserControl
+	xmlns="https://github.com/avaloniaui"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:vm="using:Mesen.ViewModels"
+	xmlns:c="using:Mesen.Controls"
+	xmlns:l="using:Mesen.Localization"
+	x:DataType="vm:N64ConfigViewModel"
+	x:Class="Mesen.Views.N64ConfigView"
+>
+	<TabControl TabStripPlacement="Top" SelectedIndex="{Binding SelectedTab}">
+		<TabItem Header="{l:Translate tpgInput}">
+			<ScrollViewer HorizontalScrollBarVisibility="Auto">
+				<c:OptionSection Header="{l:Translate grpControllers}" Margin="0">
+					<StackPanel Spacing="8">
+						<StackPanel Orientation="Horizontal" Spacing="6">
+							<TextBlock Text="{l:Translate lblController1}" VerticalAlignment="Center" />
+							<c:InputComboBox Port="0" Config="{Binding Config.Port1}"
+								ControllerType="{Binding Config.Port1.Type}" AvailableValues="{Binding AvailableControllerTypes}" />
+						</StackPanel>
+						<TextBlock Text="{l:Translate lblBindings}" TextWrapping="Wrap" MaxWidth="370" HorizontalAlignment="Left" />
+					</StackPanel>
+				</c:OptionSection>
+			</ScrollViewer>
+		</TabItem>
+		<TabItem Header="{l:Translate tpgVideo}">
+			<ScrollViewer HorizontalScrollBarVisibility="Auto">
+				<StackPanel Spacing="8">
+					<c:OptionSection Header="{l:Translate grpRendering}" Margin="0">
+						<StackPanel Spacing="6">
+							<StackPanel Orientation="Horizontal" Spacing="8">
+								<Button Content="{l:Translate btnNative}" Click="UseNative" />
+								<Button Content="{l:Translate btnHd}" Click="UseHd" />
+							</StackPanel>
+							<StackPanel Orientation="Horizontal" Spacing="10">
+								<TextBlock Text="{l:Translate lblResolution}" VerticalAlignment="Center" />
+								<c:EnumComboBox SelectedItem="{Binding Config.ResolutionScale}" MinWidth="165" />
+							</StackPanel>
+							<TextBlock Text="{l:Translate lblReload}" TextWrapping="Wrap" MaxWidth="370" HorizontalAlignment="Left" />
+						</StackPanel>
+					</c:OptionSection>
+					<c:OptionSection Header="{l:Translate grpVi}">
+						<StackPanel>
+							<CheckBox Content="{l:Translate chkAntiAliasing}" IsChecked="{Binding Config.AntiAliasing}" />
+							<CheckBox Content="{l:Translate chkBilinear}" IsChecked="{Binding Config.Bilinear}" />
+							<CheckBox Content="{l:Translate chkDivot}" IsChecked="{Binding Config.Divot}" />
+							<CheckBox Content="{l:Translate chkDither}" IsChecked="{Binding Config.DitherFilter}" />
+						</StackPanel>
+					</c:OptionSection>
+				</StackPanel>
+			</ScrollViewer>
+		</TabItem>
+	</TabControl>
+</UserControl>

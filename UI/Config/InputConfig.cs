@@ -419,6 +419,7 @@ namespace Mesen.Config
 
 		GenesisController,
 		GenesisController6Buttons,
+		N64Controller,
 	}
 
 	public static class ControllerTypeExtensions
@@ -446,6 +447,7 @@ namespace Mesen.Config
 				case ControllerType.Pcv2Controller:
 				case ControllerType.GenesisController:
 				case ControllerType.GenesisController6Buttons:
+				case ControllerType.N64Controller:
 				case ControllerType.Pachinko:
 				case ControllerType.FcnsController:
 					return true;
@@ -522,6 +524,7 @@ namespace Mesen.Config
 				case ControllerType.NesArkanoidController:
 				case ControllerType.SuperScope:
 				case ControllerType.BandaiMicrophone:
+				case ControllerType.N64Controller:
 				case ControllerType.SmsController:
 				case ControllerType.SmsLightPhaser:
 				case ControllerType.ColecoVisionController:

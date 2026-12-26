@@ -17,7 +17,8 @@ enum class CpuType : uint8_t
 	Gba,
 	Ws,
 	GenesisM68K,
-	GenesisZ80
+	GenesisZ80,
+	Vr4300
 };
 
 class CpuTypeUtilities
@@ -25,6 +26,6 @@ class CpuTypeUtilities
 public:
 	static constexpr int GetCpuTypeCount()
 	{
-		return (int)CpuType::GenesisZ80 + 1;
+		return (int)CpuType::Vr4300 + 1;
 	}
 };

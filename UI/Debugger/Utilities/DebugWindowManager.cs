@@ -141,7 +141,15 @@ namespace Mesen.Debugger.Utilities
 
 				case ConsoleNotificationType.GameLoaded:
 				case ConsoleNotificationType.GameLoadFailed:
-					_isGenesis = EmuApi.GetRomInfo().ConsoleType == ConsoleType.Genesis;
+					ConsoleType console = EmuApi.GetRomInfo().ConsoleType;
+					if(console == ConsoleType.N64) {
+						Dispatcher.UIThread.Post(() => {
+							CloseAllWindows();
+							_loadingGame = false;
+						});
+						return;
+					}
+					_isGenesis = console == ConsoleType.Genesis;
 					//Load operation is done, allow notifications to be sent to windows
 					_loadingGame = false;
 					break;

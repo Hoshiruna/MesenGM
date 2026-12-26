@@ -53,6 +53,9 @@
 		<DataTemplate DataType="{x:Type vm:GenesisConfigViewModel}">
 			<v:GenesisConfigView />
 		</DataTemplate>
+		<DataTemplate DataType="{x:Type vm:N64ConfigViewModel}">
+			<v:N64ConfigView />
+		</DataTemplate>
 		<DataTemplate DataType="{x:Type vm:WsConfigViewModel}">
 			<v:WsConfigView />
 		</DataTemplate>
@@ -187,6 +190,12 @@
 				</TabItem.Header>
 			</TabItem>
 			
+			<TabItem Content="{Binding N64}" IsVisible="{Binding SupportsN64}">
+				<TabItem.Header>
+					<TextBlock Margin="26 0 0 0" VerticalAlignment="Center" Text="{l:Translate tabN64}" />
+				</TabItem.Header>
+			</TabItem>
+
 			<TabItem Content="{Binding OtherConsoles}">
 				<TabItem.Header>
 					<StackPanel Orientation="Horizontal">

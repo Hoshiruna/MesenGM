@@ -26,6 +26,9 @@ RewindManager::~RewindManager()
 void RewindManager::InitHistory()
 {
 	Reset();
+	if(!_emu->SupportsSaveStates()) {
+		return;
+	}
 	_emu->RegisterInputProvider(this);
 	_emu->RegisterInputRecorder(this);
 	AddHistoryBlock();
@@ -57,7 +60,7 @@ void RewindManager::ClearBuffer()
 
 void RewindManager::ProcessNotification(ConsoleNotificationType type, void* parameter)
 {
-	if(_emu->IsRunAheadFrame()) {
+	if(_emu->IsRunAheadFrame() || !_emu->SupportsSaveStates()) {
 		return;
 	}
 

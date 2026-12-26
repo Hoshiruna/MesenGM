@@ -206,6 +206,7 @@ public:
 	shared_ptr<IConsole> GetConsole();
 	IConsole* GetConsoleUnsafe();
 	ConsoleType GetConsoleType();
+	bool SupportsSaveStates() const;
 	vector<CpuType> GetCpuTypes();
 	uint64_t GetMasterClock();
 	uint32_t GetMasterClockRate();
