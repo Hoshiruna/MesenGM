@@ -8,6 +8,7 @@
 #include "Shared/Emulator.h"
 #include "Shared/EmuSettings.h"
 #include "Shared/Movies/MovieManager.h"
+#include "Shared/RewindManager.h"
 #include "Shared/RenderedFrame.h"
 #include "Shared/EventType.h"
 #include "Debugger/Debugger.h"
@@ -15,6 +16,7 @@
 #include "Shared/Video/VideoDecoder.h"
 #include "Shared/Video/VideoRenderer.h"
 #include "Shared/Video/BaseVideoFilter.h"
+#include "Shared/RomInfo.h"
 
 SaveStateManager::SaveStateManager(Emulator* emu)
 {
@@ -25,9 +27,19 @@ SaveStateManager::SaveStateManager(Emulator* emu)
 string SaveStateManager::GetStateFilepath(int stateIndex)
 {
 	string romFile = _emu->GetRomInfo().RomFile.GetFileName();
+
 	string folder = FolderUtilities::GetSaveStateFolder();
-	string filename = FolderUtilities::GetFilename(romFile, false) + "_" + std::to_string(stateIndex) + ".mss";
-	return FolderUtilities::CombinePath(folder, filename);
+	string ext = FolderUtilities::GetExtension(romFile);
+	string filename = FolderUtilities::GetFilename(romFile, false) + "_" + std::to_string(stateIndex) + ext + ".mss";
+	string path = FolderUtilities::CombinePath(FolderUtilities::CombinePath(folder, RomInfo::GetConsoleName(ext)), filename);
+	if(!((VirtualFile)path).IsValid()) {
+		string oldPath = FolderUtilities::CombinePath(folder, FolderUtilities::GetFilename(romFile, false) + "_" + std::to_string(stateIndex) + ".mss");
+		if(((VirtualFile)oldPath).IsValid() && !FolderUtilities::RenamePath(oldPath, path)) {
+			//Couldn't move the file, keep using the old path
+			return oldPath;
+		}
+	}
+	return path;
 }
 
 void SaveStateManager::SelectSaveSlot(int slotIndex)
@@ -112,6 +124,7 @@ bool SaveStateManager::SaveState(string filepath, bool showSuccessMessage)
 void SaveStateManager::SaveState(int stateIndex, bool displayMessage)
 {
 	string filepath = SaveStateManager::GetStateFilepath(stateIndex);
+	FolderUtilities::CreateFolder(FolderUtilities::GetFolderName(filepath));
 	if(SaveState(filepath, false)) {
 		if(displayMessage) {
 			MessageManager::DisplayMessage("SaveStates", "SaveStateSaved", std::to_string(stateIndex));
@@ -166,6 +179,8 @@ bool SaveStateManager::LoadState(istream& stream)
 	} else if(_emu->GetGameClient()->Connected()) {
 		MessageManager::DisplayMessage("Netplay", "NetplayNotAllowed");
 		return false;
+	} else if(movieManager->Playing() || movieManager->Recording() || _emu->GetRewindManager()->IsRewinding()) {
+		return false;
 	}
 
 	char header[3];
@@ -212,10 +227,6 @@ bool SaveStateManager::LoadState(istream& stream)
 		DeserializeResult result = _emu->Deserialize(stream, fileFormatVersion, false, stateConsoleType);
 
 		if(result == DeserializeResult::Success) {
-			//Stop any movie that might have been playing/recording if a state is loaded
-			//(Note: Loading a state is disabled in the UI while a movie is playing/recording)
-			_emu->GetMovieManager()->Stop();
-
 			if(_emu->IsPaused() && !_emu->GetVideoRenderer()->IsRecording()) {
 				//Only send the saved frame if the emulation is paused and no avi recording is in progress
 				//Otherwise the avi recorder will receive an extra frame that has no sound, which will
@@ -276,7 +287,8 @@ void SaveStateManager::SaveRecentGame(string romName, string romPath, string pat
 		return;
 	}
 
-	string filename = FolderUtilities::GetFilename(_emu->GetRomInfo().RomFile.GetFileName(), false) + ".rgd";
+	string romFilename = FolderUtilities::GetFilename(_emu->GetRomInfo().RomFile.GetFileName(), true);
+	string filename = FolderUtilities::GetFilename(romFilename, false) + FolderUtilities::GetExtension(romFilename) + ".rgd";
 	ZipWriter writer;
 	writer.Initialize(FolderUtilities::CombinePath(FolderUtilities::GetRecentGamesFolder(), filename));
 
