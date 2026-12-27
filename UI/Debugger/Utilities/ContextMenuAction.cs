@@ -909,6 +909,7 @@ namespace Mesen.Debugger.Utilities
 		OpenShaderFolder,
 		[IconFile("GenesisIcon")]
 		Genesis,
+		[IconFile("Nintendo64Icon")] 
 		N64
 	}
 }

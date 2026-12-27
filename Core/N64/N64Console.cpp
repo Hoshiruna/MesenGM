@@ -136,6 +136,7 @@ void N64Console::RunFrame()
 	if(_controlManager) {
 		auto config = _emu->GetSettings()->GetN64Config();
 		_frame.ViOptions = { config->AntiAliasing, config->Bilinear, config->Divot, config->DitherFilter };
+		_frame.ViOptions.FrameInterpolation = config->FrameInterpolation && !_emu->GetSettings()->IsFastForward();
 		_controlManager->ApplyConfig(config);
 		_controlManager->UpdateInputState();
 		_frame.Input = _controlManager->GetInput();

@@ -68,6 +68,8 @@
 			<Control ID="btnHd">高清（4×）</Control>
 			<Control ID="lblResolution">内部渲染分辨率</Control>
 			<Control ID="lblReload">修改倍率后请重新载入游戏。倍率越高，占用的显存越多。</Control>
+			<Control ID="chkFrameInterpolation">运动补偿插帧（实验性）</Control>
+			<Control ID="lblFrameInterpolation">为低帧率游戏补充中间画面。显示会延迟 1–2 个刷新周期，快速运动时可能出现重影。</Control>
 			<Control ID="grpVi">视频接口（VI）滤镜</Control>
 			<Control ID="chkAntiAliasing">抗锯齿</Control>
 			<Control ID="chkBilinear">双线性插值</Control>

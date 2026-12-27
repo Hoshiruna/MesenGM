@@ -174,6 +174,7 @@ bool SaveStateManager::GetVideoData(vector<uint8_t>& out, RenderedFrame& frame, 
 
 bool SaveStateManager::LoadState(istream& stream)
 {
+	MovieManager* movieManager = _emu->GetMovieManager();
 	if(!_emu->IsRunning() || !_emu->SupportsSaveStates()) {
 		return false;
 	} else if(_emu->GetGameClient()->Connected()) {

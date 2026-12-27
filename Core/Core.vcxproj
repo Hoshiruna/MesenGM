@@ -1390,6 +1390,7 @@
   <ItemGroup Condition="'$(Platform)'=='x64'">
     <ClInclude Include="N64\Graphics\N64CommandProcessor.h" />
     <ClInclude Include="N64\Graphics\N64CommandRing.h" />
+    <ClInclude Include="N64\Graphics\N64FrameInterpolator.h" />
     <ClInclude Include="N64\Graphics\N64GpuWorker.h" />
     <ClInclude Include="N64\Graphics\N64Graphics.h" />
     <ClInclude Include="N64\Graphics\N64LookupTables.h" />
@@ -1512,6 +1513,7 @@
   <ItemGroup Condition="'$(Platform)'=='x64'">
     <ClCompile Include="N64\Graphics\N64CommandProcessor.cpp" />
     <ClCompile Include="N64\Graphics\N64CommandRing.cpp" />
+    <ClCompile Include="N64\Graphics\N64FrameInterpolator.cpp" />
     <ClCompile Include="N64\Graphics\N64Graphics.cpp" />
     <ClCompile Include="N64\Graphics\N64Rasterizer.cpp" />
     <ClCompile Include="N64\Graphics\N64RdpTrace.cpp" />

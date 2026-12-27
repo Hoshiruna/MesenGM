@@ -4,22 +4,31 @@
 #include "../N64Bus.h"
 #include "../N64Video.h"
 #include "N64CommandProcessor.h"
+#include "N64FrameInterpolator.h"
 #include <thread_id.hpp>
 
 using namespace N64Gpu;
 
 struct N64Graphics::Backend final : ValidationInterface
 {
+	struct ReadbackJob
+	{
+		VIScanoutBuffer* frame = nullptr;
+		uint32_t origin = 0;
+	};
+
 	struct ReadbackExecutor
 	{
 		Vulkan::Device& device;
 		N64Video& output;
+		N64FrameInterpolator& interpolator;
 		uint64_t& completed;
 
-		bool is_sentinel(const VIScanoutBuffer* frame) const { return !frame; }
+		bool is_sentinel(const ReadbackJob& job) const { return !job.frame; }
 
-		void perform_work(VIScanoutBuffer* frame)
+		void perform_work(const ReadbackJob& job)
 		{
+			auto* frame = job.frame;
 			const uint8_t* rgba = nullptr;
 			if(frame->fence) {
 				frame->fence->wait();
@@ -30,10 +39,13 @@ struct N64Graphics::Backend final : ValidationInterface
 			output.UpdateRgba(rgba, frame->width, frame->height);
 			if(rgba) {
 				device.unmap_host_buffer(*frame->buffer, Vulkan::MEMORY_ACCESS_READ_BIT);
+				interpolator.Process(output, job.origin);
+			} else {
+				interpolator.Reset();
 			}
 		}
 
-		void notify_work_locked(const VIScanoutBuffer*) { completed++; }
+		void notify_work_locked(const ReadbackJob&) { completed++; }
 	};
 
 	Vulkan::Context context;
@@ -45,8 +57,9 @@ struct N64Graphics::Backend final : ValidationInterface
 	uint64_t submitted = 0, completed = 0;
 	bool pending = false;
 	N64Video backBuffer;
+	N64FrameInterpolator interpolator;
 	// Destroy the worker first so it drains queued reads before the buffers and device go away.
-	WorkerThread<VIScanoutBuffer*, ReadbackExecutor> reader { ReadbackExecutor { device, backBuffer, completed } };
+	WorkerThread<ReadbackJob, ReadbackExecutor> reader { ReadbackExecutor { device, backBuffer, interpolator, completed } };
 
 	void report_rdp_crash(ValidationError, const char*) override { failed = true; }
 
@@ -103,6 +116,7 @@ void N64Graphics::ResetGpu()
 	}
 	_gpu->processor->idle();
 	_gpu->WaitForReadback(_gpu->submitted);
+	_gpu->interpolator.Reset();
 	_gpu->scanouts = {};
 	_gpu->backBuffer.Configure(_pal, _gpu->scale);
 	_gpu->pending = true;
@@ -149,7 +163,9 @@ void N64Graphics::Scanout()
 	_gpu->processor->ScanoutAsyncBuffer(slot, options);
 	_gpu->submitted++;
 	_gpu->pending = true;
-	_gpu->reader.push(&slot);
+	// Snapshot the VI origin here. The worker must never read live VI registers.
+	bool progressive = (_vi[0] & VI_CONTROL_TYPE_RGBA5551_BIT) && !(_vi[0] & VI_CONTROL_SERRATE_BIT);
+	_gpu->reader.push({ &slot, ViOptions.FrameInterpolation && progressive ? _vi[1] : 0 });
 	_gpu->processor->begin_frame_context();
 }
 
