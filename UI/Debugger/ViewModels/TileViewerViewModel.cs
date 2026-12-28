@@ -49,8 +49,8 @@ namespace Mesen.Debugger.ViewModels
 		[ObservableProperty] public partial int GridSizeX { get; set; } = 8;
 		[ObservableProperty] public partial int GridSizeY { get; set; } = 8;
 
-		[ObservableProperty] public partial int MaxColumnCount { get; set; } = 256;
-		[ObservableProperty] public partial int MaxRowCount { get; set; } = 256;
+		[ObservableProperty] public partial int MaxColumnCount { get; set; } = 65536;
+		[ObservableProperty] public partial int MaxRowCount { get; set; } = 65536;
 
 		[ObservableProperty] public partial Rect SelectionRect { get; set; }
 
@@ -213,18 +213,20 @@ namespace Mesen.Debugger.ViewModels
 			DebugShortcutManager.RegisterActions(wnd, ViewMenuActions);
 
 			InitForCpuType();
+			UpdatePaletteSelectionMode();
+			UpdateColumnRowCounts();
 
 			AddDisposable(Config.ObserveProp(nameof(Config.Format), () => {
 				UpdatePaletteSelectionMode();
-			}));
+			}, fireImmediately: false));
 
 			AddDisposable(this.ObserveProp(nameof(RawPalette), () => {
 				UpdatePaletteSelectionMode();
-			}));
+			}, fireImmediately: false));
 
 			AddDisposable(Config.ObserveProp(nameof(Config.Layout), () => {
 				ApplyColumnRowCountRestrictions();
-			}));
+			}, fireImmediately: false));
 
 			AddDisposable(Config.ObserveProp(nameof(Config.StartAddress), () => {
 				if(!IsGenesis) {
@@ -253,7 +255,7 @@ namespace Mesen.Debugger.ViewModels
 						RefreshData();
 					}
 				}, DispatcherPriority.MaxValue);
-			}));
+			}, fireImmediately: false));
 
 			AddDisposable(Config.ObserveProp(nameof(Config.Source), () => {
 				if(IsGenesis) {
@@ -265,11 +267,12 @@ namespace Mesen.Debugger.ViewModels
 				}
 				ShowFilterDropdown = Config.Source.SupportsCdl();
 				RefreshData();
-			}));
+			}, fireImmediately: false));
 
-			AddDisposable(this.ObserveProp(nameof(SelectedPalette), () => RefreshTab()));
-			AddDisposable(this.ObserveProp(nameof(SelectionRect), () => UpdatePreviewPanel()));
+			AddDisposable(this.ObserveProp(nameof(SelectedPalette), () => RefreshTab(), fireImmediately: false));
+			AddDisposable(this.ObserveProp(nameof(SelectionRect), () => UpdatePreviewPanel(), fireImmediately: false));
 
+			RefreshData();
 			LoadSelectedPreset(false);
 
 			Config.ObserveProp([
@@ -278,9 +281,39 @@ namespace Mesen.Debugger.ViewModels
 				nameof(Config.ColumnCount),
 				nameof(Config.RowCount),
 				nameof(Config.Format)
-			], () => ClearPresetSelection());
+			], () => ClearPresetSelection(), fireImmediately: false);
 
 			AddDisposable(ReactiveHelper.RegisterRecursiveObserver(Config, Config_PropertyChanged));
+		}
+
+		private void OnChangeSource()
+		{
+			MaximumAddress = Math.Max(0, DebugApi.GetMemorySize(Config.Source) - 1);
+			if(Config.StartAddress > MaximumAddress) {
+				Config.StartAddress = 0;
+			}
+			ShowFilterDropdown = Config.Source.SupportsCdl();
+		}
+
+		private void UpdateColumnRowCounts()
+		{
+			//Allow up to 64k tiles to be shown by dynamically changing the max row/column count
+			int columnCount = Math.Clamp(Config.ColumnCount, 4, 65536 / 4);
+			int rowCount = Math.Clamp(Config.RowCount, 4, 65536 / columnCount);
+			MaxColumnCount = 65536 / rowCount;
+			MaxRowCount = 65536 / columnCount;
+
+			//Enforce min/max values for column/row counts
+			Config.ColumnCount = ColumnCount;
+			Config.RowCount = RowCount;
+
+			ApplyColumnRowCountRestrictions();
+			AddressIncrement = GetPageSize();
+		}
+
+		private int GetPageSize()
+		{
+			return ColumnCount * RowCount * 8 * 8 * Config.Format.GetBitsPerPixel() / 8;
 		}
 
 		private void UpdatePaletteSelectionMode()
@@ -295,22 +328,21 @@ namespace Mesen.Debugger.ViewModels
 
 			if(selMode != PaletteSelectionMode) {
 				PaletteSelectionMode = selMode;
-
-				PixelSize tileSize = Config.Format.GetTileSize();
-				if(GridSizeX != tileSize.Width || GridSizeY != tileSize.Height) {
-					GridSizeX = tileSize.Width;
-					GridSizeY = tileSize.Height;
-					SelectionRect = default;
-					PreviewPanel = null;
-				}
-
 				RefreshPalette();
+			}
+
+			PixelSize tileSize = Config.Format.GetTileSize();
+			if(GridSizeX != tileSize.Width || GridSizeY != tileSize.Height) {
+				GridSizeX = tileSize.Width;
+				GridSizeY = tileSize.Height;
+				SelectionRect = default;
+				PreviewPanel = null;
 			}
 		}
 
 		private void ApplyColumnRowCountRestrictions()
 		{
-			if(Config.Layout != TileLayout.Normal || Config.Format == TileFormat.PceSpriteBpp4) {
+			if(Config.Layout != TileLayout.Normal || (Config.Format.GetTileSize() is PixelSize size && (size.Width > 8 || size.Height > 8))) {
 				//Force multiple of 2 when in 8x16 or 16x16 display modes
 				Config.ColumnCount &= IsGenesis && Config.Layout == TileLayout.SingleLine16x16 ? ~0x03 : ~0x01;
 				Config.RowCount &= ~0x01;
@@ -358,8 +390,8 @@ namespace Mesen.Debugger.ViewModels
 				//Switched to another console, or game doesn't support the same memory type, etc.
 				ResetToDefaultView();
 			}
-			ShowFilterDropdown = Config.Source.SupportsCdl();
-			MaximumAddress = Math.Max(0, DebugApi.GetMemorySize(Config.Source) - 1);
+
+			OnChangeSource();
 
 			Dispatcher.UIThread.Post(() => {
 				if(!_preventPresetLoad) {
@@ -392,11 +424,12 @@ namespace Mesen.Debugger.ViewModels
 		public void SelectTile(MemoryType type, int address, TileFormat format, TileLayout layout, int paletteIndex)
 		{
 			_preventPresetLoad = true;
-			Config.SelectedPreset = "";
+			ClearPresetSelection();
 			Config.Source = type;
 			Config.Format = format;
 			SelectedPalette = Math.Max(0, paletteIndex);
-			Config.StartAddress = address / AddressIncrement * AddressIncrement;
+			int pageSize = GetPageSize();
+			Config.StartAddress = address / pageSize * pageSize;
 			Config.Layout = layout;
 			PixelSize tileSize = Config.Format.GetTileSize();
 			int bytesPerTile = Config.Format.GetBytesPerTile();
