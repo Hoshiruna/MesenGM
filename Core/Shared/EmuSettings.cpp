@@ -38,6 +38,7 @@ void EmuSettings::CopySettings(EmuSettings& src)
 	SetWsConfig(src._ws);
 	SetGenesisConfig(src._genesis);
 	SetN64Config(*src.GetN64Config());
+	SetPc98Config(src._pc98);
 
 	_shader = src._shader;
 }
@@ -159,6 +160,14 @@ void EmuSettings::Serialize(Serializer& s)
 			SV(_gba.RamPowerOnState);
 			SV(_gba.OverclockScanlineCount);
 			SV(_gba.Controller.Type);
+			break;
+
+		case ConsoleType::Pc98:
+			SV(_pc98.Model);
+			SV(_pc98.Multiplier);
+			SV(_pc98.Memory);
+			SV(_pc98.SoundBoard);
+			SV(_pc98.BaseClock20);
 			break;
 
 		case ConsoleType::Ws:
@@ -535,6 +544,7 @@ OverscanDimensions EmuSettings::GetOverscan()
 		case ConsoleType::Gameboy:
 		case ConsoleType::Gba:
 		case ConsoleType::Ws:
+		case ConsoleType::Pc98:
 			break;
 	}
 
@@ -569,7 +579,7 @@ double EmuSettings::GetAspectRatio(ConsoleRegion region, FrameInfo baseFrameSize
 
 		//For auto, ntsc and pal, these are PAR ratios, so multiply them with the base screen's aspect ratio to get the expected screen aspect ratio
 		case VideoAspectRatio::Auto:
-			if(_emu->GetConsoleType() == ConsoleType::N64) {
+			if(_emu->GetConsoleType() == ConsoleType::N64 || _emu->GetConsoleType() == ConsoleType::Pc98) {
 				return 4.0 / 3.0;
 			}
 			if(_emu->GetConsoleType() == ConsoleType::Gameboy || _emu->GetConsoleType() == ConsoleType::Gba || _emu->GetConsoleType() == ConsoleType::Ws) {

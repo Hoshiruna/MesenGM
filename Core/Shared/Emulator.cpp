@@ -40,6 +40,7 @@
 #endif
 #include "GBA/GbaConsole.h"
 #include "WS/WsConsole.h"
+#include "Pc98/Pc98Console.h"
 #include "Debugger/Debugger.h"
 #include "Debugger/BaseEventManager.h"
 #include "Debugger/DebugTypes.h"
@@ -85,8 +86,9 @@ Emulator::~Emulator()
 {
 }
 
-void Emulator::Initialize(bool enableShortcuts)
+void Emulator::Initialize(bool enableShortcuts, bool pc98Mode)
 {
+	_pc98Mode = pc98Mode;
 	_systemActionManager.reset(new SystemActionManager(this));
 	if(enableShortcuts) {
 		_shortcutKeyHandler.reset(new ShortcutKeyHandler(this));
@@ -171,7 +173,7 @@ void Emulator::Run()
 	_lastFrameTimer.Reset();
 
 	while(!_stopFlag) {
-		bool useRunAhead = SupportsSaveStates() && _settings->GetEmulationConfig().RunAheadFrames > 0 && !_debugger && !_audioPlayerHud && !_rewindManager->IsRewinding() && _settings->GetEmulationSpeed() > 0 && _settings->GetEmulationSpeed() <= 100;
+		bool useRunAhead = SupportsSaveStates() && _settings->GetEmulationConfig().RunAheadFrames > 0 && _console->SupportsRunAhead() && !_debugger && !_audioPlayerHud && !_rewindManager->IsRewinding() && _settings->GetEmulationSpeed() > 0 && _settings->GetEmulationSpeed() <= 100;
 		if(useRunAhead) {
 			RunFrameWithRunAhead();
 		} else {
@@ -318,6 +320,18 @@ void Emulator::ProcessEndOfFrame()
 	_frameRunning = false;
 }
 
+void Emulator::SaveRecentGame()
+{
+	// A machine session has a save-slot name but no file the recent games screen could reopen.
+	if(_consoleType == ConsoleType::Pc98 && _rom.RomFile.GetFileExtension() == ".pc98") {
+		return;
+	}
+	if(_console && SupportsSaveStates() && !_settings->GetPreferences().DisableGameSelectionScreen && !_audioPlayerHud) {
+		RomInfo romInfo = GetRomInfo();
+		_saveStateManager->SaveRecentGame(romInfo.RomFile.GetFileName(), romInfo.RomFile, romInfo.PatchFile);
+	}
+}
+
 void Emulator::Stop(bool sendNotification, bool preventRecentGameSave, bool saveBattery)
 {
 	BlockDebuggerRequests();
@@ -338,9 +352,8 @@ void Emulator::Stop(bool sendNotification, bool preventRecentGameSave, bool save
 		SaveBattery();
 	}
 
-	if(!preventRecentGameSave && _console && SupportsSaveStates() && !_settings->GetPreferences().DisableGameSelectionScreen && !_audioPlayerHud) {
-		RomInfo romInfo = GetRomInfo();
-		_saveStateManager->SaveRecentGame(romInfo.RomFile.GetFileName(), romInfo.RomFile, romInfo.PatchFile);
+	if(!preventRecentGameSave) {
+		SaveRecentGame();
 	}
 
 	if(sendNotification) {
@@ -387,6 +400,9 @@ void Emulator::Reset()
 void Emulator::ReloadRom(bool forPowerCycle)
 {
 	RomInfo info = GetRomInfo();
+	if(_consoleType == ConsoleType::Pc98 && info.RomFile.GetFileExtension() == ".pc98") {
+		forPowerCycle = true;
+	}
 
 	//Cast RomFile/PatchFile to string to make sure the file is reloaded from the disk
 	//In some scenarios, the file might be in memory already, which will prevent the reload
@@ -416,9 +432,21 @@ void Emulator::PowerCycle()
 
 bool Emulator::LoadRom(VirtualFile romFile, VirtualFile patchFile, bool stopRom, bool forPowerCycle, optional<ConsoleType> forcedConsoleType)
 {
+	return Load(std::move(romFile), std::move(patchFile), stopRom, forPowerCycle, forcedConsoleType, nullptr);
+}
+
+bool Emulator::StartPc98(const Pc98Startup& media)
+{
+	// Use a stable save-slot name even when all four drives are empty.
+	const string name = media.ProfileId.empty() ? "PC-98" : "PC-98-" + media.ProfileId;
+	return Load(VirtualFile(name + ".pc98"), VirtualFile(), true, false, ConsoleType::Pc98, &media);
+}
+
+bool Emulator::Load(VirtualFile romFile, VirtualFile patchFile, bool stopRom, bool forPowerCycle, optional<ConsoleType> forcedConsoleType, const Pc98Startup* pc98Startup)
+{
 	bool result = false;
 	try {
-		result = InternalLoadRom(romFile, patchFile, stopRom, forPowerCycle, forcedConsoleType);
+		result = InternalLoadRom(std::move(romFile), std::move(patchFile), stopRom, forPowerCycle, forcedConsoleType, pc98Startup);
 	} catch(std::exception& ex) {
 		_videoDecoder->StartThread();
 		_videoRenderer->StartThread();
@@ -434,9 +462,23 @@ bool Emulator::LoadRom(VirtualFile romFile, VirtualFile patchFile, bool stopRom,
 	return result;
 }
 
-bool Emulator::InternalLoadRom(VirtualFile romFile, VirtualFile patchFile, bool stopRom, bool forPowerCycle, optional<ConsoleType> forcedConsoleType)
+bool Emulator::InternalLoadRom(VirtualFile romFile, VirtualFile patchFile, bool stopRom, bool forPowerCycle, optional<ConsoleType> forcedConsoleType, const Pc98Startup* pc98Startup)
 {
-	if(!romFile.IsValid()) {
+	// Reject incompatible loads before suspending the debugger or stopping the current machine.
+	const bool restartPc98 = forPowerCycle && _consoleType == ConsoleType::Pc98;
+	const auto disks = Pc98Console::GetSupportedExtensions();
+	const bool isDisk = std::find(disks.begin(), disks.end(), romFile.GetFileExtension()) != disks.end();
+	const bool pc98Request = pc98Startup || restartPc98 || isDisk;
+	const bool incompatibleOverride = forcedConsoleType && (*forcedConsoleType == ConsoleType::Pc98) != _pc98Mode;
+	if(pc98Request != _pc98Mode || incompatibleOverride) {
+		MessageManager::DisplayMessage("Error", "CouldNotLoadFile", romFile.GetFileName());
+		return false;
+	}
+	if(_pc98Mode && patchFile.IsValid()) {
+		MessageManager::DisplayMessage("Patch", "PatchFailed", patchFile.GetFileName());
+		return false;
+	}
+	if(!pc98Startup && !restartPc98 && !romFile.IsValid()) {
 		MessageManager::DisplayMessage("Error", "CouldNotLoadFile", romFile.GetFileName());
 		return false;
 	}
@@ -487,19 +529,40 @@ bool Emulator::InternalLoadRom(VirtualFile romFile, VirtualFile patchFile, bool 
 	ConsoleMemoryInfo originalConsoleMemory[DebugUtilities::GetMemoryTypeCount()] = {};
 	memcpy(originalConsoleMemory, _consoleMemory, sizeof(_consoleMemory));
 
-	unique_ptr<IConsole> console;
-	LoadRomResult result = LoadRomResult::UnknownType;
+	const bool gameChanged = stopRom && ((string)_rom.RomFile != (string)romFile || (string)_rom.PatchFile != (string)patchFile);
+	// Activating another PC-98 machine releases the old board before Stop runs.
+	const bool saveBeforeSwitch = gameChanged && _consoleType == ConsoleType::Pc98;
+	if(saveBeforeSwitch) {
+		SaveRecentGame();
+	}
 
-	if(forcedConsoleType.has_value()) {
+	unique_ptr<IConsole> console;
+	LoadRomResult result = forPowerCycle && _console ? _console->PowerCycle(console) : LoadRomResult::UnknownType;
+
+	if(pc98Startup) {
+		memset(_consoleMemory, 0, sizeof(_consoleMemory));
+		auto machine = std::make_unique<Pc98Console>(this);
+		result = machine->Start(*pc98Startup);
+		if(result == LoadRomResult::Success) {
+			_batteryManager->Initialize(FolderUtilities::GetFilename(romFile.GetFileName(), false), RomInfo::GetConsoleName(romFile.GetFileExtension()));
+			console = std::move(machine);
+		} else {
+			memcpy(_consoleMemory, originalConsoleMemory, sizeof(_consoleMemory));
+		}
+	} else if(result == LoadRomResult::UnknownType && _pc98Mode) {
+		TryLoadRom<Pc98Console>(romFile, result, console, false);
+	} else if(result == LoadRomResult::UnknownType && forcedConsoleType.has_value()) {
 		TryLoadRom(romFile, result, console, forcedConsoleType.value());
-	} else {
+	} else if(result == LoadRomResult::UnknownType) {
 		//Try loading the rom, give priority to file extension, then trying to check for file signatures if extension is unknown
 		TryLoadRom(romFile, result, console, false);
 		TryLoadRom(romFile, result, console, true);
 	}
 
 	if(result != LoadRomResult::Success) {
-		MessageManager::DisplayMessage("Error", "CouldNotLoadFile", romFile.GetFileName());
+		if(!pc98Startup) {
+			MessageManager::DisplayMessage("Error", "CouldNotLoadFile", romFile.GetFileName());
+		}
 		if(debugger) {
 			_debugger.reset(debugger);
 			_internalDebugger = _debugger.get();
@@ -516,9 +579,7 @@ bool Emulator::InternalLoadRom(VirtualFile romFile, VirtualFile patchFile, bool 
 	}
 
 	if(stopRom) {
-		//Only update the recent game entry if the game that was loaded is a different game
-		bool gameChanged = (string)_rom.RomFile != (string)romFile || (string)_rom.PatchFile != (string)patchFile;
-		Stop(false, !gameChanged, false);
+		Stop(false, !gameChanged || saveBeforeSwitch, false);
 		memset(originalConsoleMemory, 0, sizeof(originalConsoleMemory));
 	}
 
@@ -540,9 +601,9 @@ bool Emulator::InternalLoadRom(VirtualFile romFile, VirtualFile patchFile, bool 
 	_cheatManager->ClearCheats(false);
 
 	uint32_t pollCounter = 0;
-	if(forPowerCycle && console->GetControlManager()) {
+	if(forPowerCycle && _console && _console->GetControlManager()) {
 		//When power cycling, poll counter must be preserved to allow movies to playback properly
-		pollCounter = console->GetControlManager()->GetPollCounter();
+		pollCounter = _console->GetControlManager()->GetPollCounter();
 	}
 
 	InitConsole(console, originalConsoleMemory, forPowerCycle);
@@ -554,7 +615,7 @@ bool Emulator::InternalLoadRom(VirtualFile romFile, VirtualFile patchFile, bool 
 
 	_rewindManager->InitHistory();
 
-	if(debuggerActive || _settings->CheckFlag(EmulationFlags::ConsoleMode)) {
+	if(_consoleType != ConsoleType::Pc98 && (debuggerActive || _settings->CheckFlag(EmulationFlags::ConsoleMode))) {
 		InitDebugger();
 	}
 
@@ -585,9 +646,10 @@ bool Emulator::InternalLoadRom(VirtualFile romFile, VirtualFile patchFile, bool 
 	_notificationManager->SendNotification(ConsoleNotificationType::GameLoaded, &params);
 	_threadPaused = false;
 
-	if(!forPowerCycle && !_audioPlayerHud) {
+	if(!forPowerCycle && !pc98Startup && !_audioPlayerHud) {
 		ConsoleRegion region = _console->GetRegion();
-		string modelName = region == ConsoleRegion::Pal ? "PAL" : (region == ConsoleRegion::Dendy ? "Dendy" : "NTSC");
+		string modelName = _consoleType == ConsoleType::Pc98 ? "PC-98" : region == ConsoleRegion::Pal ? "PAL" :
+																																		(region == ConsoleRegion::Dendy ? "Dendy" : "NTSC");
 		MessageManager::DisplayMessage(modelName, FolderUtilities::GetFilename(GetRomInfo().RomFile.GetFileName(), false));
 	}
 
@@ -648,6 +710,7 @@ void Emulator::TryLoadRom(VirtualFile& romFile, LoadRomResult& result, unique_pt
 		case ConsoleType::PcEngine: TryLoadRom<PceConsole>(romFile, result, console, false, true); break;
 		case ConsoleType::Sms: TryLoadRom<SmsConsole>(romFile, result, console, false, true); break;
 		case ConsoleType::Gba: TryLoadRom<GbaConsole>(romFile, result, console, false, true); break;
+		case ConsoleType::Pc98: break;
 		case ConsoleType::Ws: TryLoadRom<WsConsole>(romFile, result, console, false, true); break;
 		case ConsoleType::Genesis: TryLoadRom<GenesisConsole>(romFile, result, console, false, true); break;
 #if defined(_WIN32) && defined(_M_X64)
@@ -697,6 +760,10 @@ void Emulator::SaveBattery()
 string Emulator::GetHash(HashType type)
 {
 	shared_ptr<IConsole> console = _console.lock();
+	// Disk images can be writable and several GB in size. They have no stable cartridge hash.
+	if(!console || _consoleType == ConsoleType::Pc98) {
+		return {};
+	}
 	string hash = console->GetHash(type);
 	if(hash.size()) {
 		return hash;
@@ -710,7 +777,7 @@ string Emulator::GetHash(HashType type)
 
 uint32_t Emulator::GetCrc32()
 {
-	return _rom.RomFile.GetCrc32();
+	return _consoleType == ConsoleType::Pc98 ? 0 : _rom.RomFile.GetCrc32();
 }
 
 PpuFrameInfo Emulator::GetPpuFrame()
@@ -749,9 +816,16 @@ ConsoleType Emulator::GetConsoleType()
 	return _consoleType;
 }
 
-bool Emulator::SupportsSaveStates() const
+bool Emulator::SupportsSaveStates()
 {
-	return _consoleType != ConsoleType::N64;
+	auto console = GetConsole();
+	return console && _consoleType != ConsoleType::N64 && console->SupportsSaveStates();
+}
+
+bool Emulator::SupportsRewind()
+{
+	auto console = GetConsole();
+	return console && _consoleType != ConsoleType::N64 && console->SupportsRewind();
 }
 
 vector<CpuType> Emulator::GetCpuTypes()
@@ -1018,20 +1092,40 @@ void Emulator::WaitForLock()
 	}
 }
 
-void Emulator::Serialize(ostream& out, bool includeSettings, int compressionLevel)
+void Emulator::SerializeState(Serializer& s, bool includeSettings)
 {
-	Serializer s(SaveStateManager::FileFormatVersion, true);
 	if(includeSettings) {
 		SV(_settings);
 	}
 	s.Stream(_console, "");
+}
+
+bool Emulator::SerializeRewindState(vector<uint8_t>& buffer)
+{
+	try {
+		return Serializer::SaveUncompressed(SaveStateManager::FileFormatVersion, buffer, [this](Serializer& s) {
+			SerializeState(s, true);
+		});
+	} catch(const std::bad_alloc&) {
+		return false;
+	}
+}
+
+void Emulator::Serialize(ostream& out, bool includeSettings, int compressionLevel)
+{
+	Serializer s(SaveStateManager::FileFormatVersion, true);
+	SerializeState(s, includeSettings);
+	if(s.HasError()) {
+		out.setstate(std::ios::failbit);
+		return;
+	}
 	s.SaveTo(out, compressionLevel);
 }
 
 DeserializeResult Emulator::Deserialize(istream& in, uint32_t fileFormatVersion, bool includeSettings, optional<ConsoleType> srcConsoleType, bool sendNotification)
 {
 	Serializer s(fileFormatVersion, false);
-	if(!s.LoadFrom(in)) {
+	if(!s.LoadFrom(in, _console->GetStateSizeLimit())) {
 		return DeserializeResult::InvalidFile;
 	}
 
@@ -1153,7 +1247,8 @@ DebuggerRequest Emulator::GetDebugger(bool autoInit)
 	if(IsRunning() && _blockDebuggerRequestCount == 0) {
 		auto lock = _debuggerLock.AcquireSafe();
 		if(IsRunning() && _blockDebuggerRequestCount == 0) {
-			if(!_debugger && autoInit) {
+			// PC-98 activates its instruction and bus hooks only when its debugger is opened.
+			if(!_debugger && autoInit && _consoleType != ConsoleType::Pc98) {
 				InitDebugger();
 			}
 			return DebuggerRequest(this);

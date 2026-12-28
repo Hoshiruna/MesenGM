@@ -1,4 +1,5 @@
 #include "Common.h"
+#include "Core/Pc98/Pc98Console.h"
 #include "Core/Shared/Emulator.h"
 #include "Core/Shared/EmuSettings.h"
 #include "Core/Shared/Video/VideoDecoder.h"
@@ -47,6 +48,17 @@ static void* _viewerHandle = nullptr;
 static constexpr const char* _buildDateTime = __DATE__ ", " __TIME__;
 
 static InteropNotificationListeners _listeners;
+
+struct Pc98RuntimeStatus
+{
+	uint64_t ExecutedClocks;
+	uint32_t ClockRate;
+	uint32_t SpeedPercent;
+	uint32_t Mounted;
+	uint32_t Activity;
+	uint32_t Memory;
+	uint32_t Sound;
+};
 
 struct InteropRomInfo
 {
@@ -100,9 +112,9 @@ extern "C"
 		return _buildDateTime;
 	}
 
-	DllExport void __stdcall InitDll()
+	DllExport void __stdcall InitDll(bool pc98Mode)
 	{
-		_emu->Initialize();
+		_emu->Initialize(true, pc98Mode);
 		KeyManager::SetSettings(_emu->GetSettings());
 	}
 
@@ -140,6 +152,73 @@ extern "C"
 		if(renderer) {
 			renderer->SetFullscreenMode(settings);
 		}
+	}
+
+	DllExport bool __stdcall Pc98Start(const char* profileId, Pc98Config config, const char* hardDisk, const char* floppy1, const char* floppy2, const char* cd, uint32_t writeProtect)
+	{
+		Pc98Startup media;
+		media.ProfileId = profileId;
+		if(!media.ProfileId.empty() && (media.ProfileId.size() != 32 || media.ProfileId.find_first_not_of("0123456789abcdef") != string::npos)) {
+			return false;
+		}
+		media.Settings = config;
+		media.HardDisk = hardDisk;
+		media.Floppies = { floppy1, floppy2 };
+		media.Cd = cd;
+		media.WriteProtect = { (writeProtect & 1) != 0, (writeProtect & 2) != 0 };
+		_emu->GetGameClient()->Disconnect();
+		return _emu->StartPc98(media);
+	}
+
+	DllExport void __stdcall Pc98SetProfileCapture(bool keyboard, bool mouse)
+	{
+		auto console = _emu->GetConsole();
+		if(console && console->GetConsoleType() == ConsoleType::Pc98) {
+			static_cast<Pc98Console*>(console.get())->GetMachine().SetProfileCapture(keyboard, mouse);
+		}
+	}
+
+	DllExport bool __stdcall Pc98GetRuntimeStatus(Pc98RuntimeStatus& status)
+	{
+		auto console = _emu->GetConsole();
+		if(!console || console->GetConsoleType() != ConsoleType::Pc98) {
+			return false;
+		}
+		auto& machine = static_cast<Pc98Console*>(console.get())->GetMachine();
+		const auto& config = machine.GetBootConfig();
+		status.ExecutedClocks = machine.GetExecutedClocks();
+		status.ClockRate = _emu->IsPaused() ? 0 : machine.GetMasterClockRate();
+		status.SpeedPercent = _emu->GetSettings()->GetEmulationSpeed();
+		status.Mounted = machine.GetMountedDrives();
+		status.Activity = machine.TakeDriveActivity();
+		status.Memory = std::min(config.Memory, 120U);
+		status.Sound = config.SoundBoard;
+		return true;
+	}
+
+	DllExport int __stdcall Pc98GetDriveInfo(int drive, char* path, uint32_t capacity)
+	{
+		auto console = _emu->GetConsole();
+		if(!path || !capacity || !console || console->GetConsoleType() != ConsoleType::Pc98) {
+			return -1;
+		}
+		string image;
+		int mode = static_cast<Pc98Console*>(console.get())->GetMachine().GetDriveInfo(drive, image);
+		if(image.size() >= capacity) {
+			return -1;
+		}
+		memcpy(path, image.c_str(), image.size() + 1);
+		return mode;
+	}
+
+	DllExport bool __stdcall Pc98ChangeDisk(int drive, const char* path, bool writeProtect)
+	{
+		auto lock = _emu->AcquireLock();
+		auto console = _emu->GetConsole();
+		if(!path || !console || console->GetConsoleType() != ConsoleType::Pc98) {
+			return false;
+		}
+		return static_cast<Pc98Console*>(console.get())->ChangeDisk(drive, path, writeProtect);
 	}
 
 	DllExport bool __stdcall LoadRom(char* filename, char* patchFile)
@@ -400,7 +479,13 @@ extern "C"
 
 	DllExport int32_t __stdcall GetSaveStatePreview(char* saveStatePath, uint8_t* pngData)
 	{
-		return _emu->GetSaveStateManager()->GetSaveStatePreview(saveStatePath, pngData);
+		// Keep the capacity assumed by older frontends.
+		return _emu->GetSaveStateManager()->GetSaveStatePreview(saveStatePath, pngData, 512 * 478 * 4);
+	}
+
+	DllExport int32_t __stdcall GetSaveStatePreviewWithCapacity(char* saveStatePath, uint8_t* pngData, uint32_t capacity)
+	{
+		return _emu->GetSaveStateManager()->GetSaveStatePreview(saveStatePath, pngData, capacity);
 	}
 
 	class PgoKeyManager : public IKeyManager

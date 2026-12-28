@@ -1,8 +1,12 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Avalonia.Rendering;
+using Avalonia.Threading;
+using Mesen.Config;
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Mesen.Utilities
@@ -42,6 +46,50 @@ namespace Mesen.Utilities
 		public const string SpcExt = "spc";
 		public const string ShaderExt = "slangp";
 
+		private static bool _gamePickerPending;
+
+		private static async Task<string?> GetGameFolderAsync()
+		{
+			var config = ConfigManager.Config;
+			string? preferred = config.Preferences.OverrideGameFolder ? config.Preferences.GameFolder : null;
+			string? lastFolder = config.RecentFiles.ForCurrentMode().FirstOrDefault()?.RomFile.Folder;
+			if(string.IsNullOrEmpty(preferred) && string.IsNullOrEmpty(lastFolder)) {
+				return null;
+			}
+
+			// A disconnected drive shouldn't keep the picker from opening.
+			try {
+				string?[] folders = { preferred, lastFolder };
+				return await Task.Run(() => folders.FirstOrDefault(Directory.Exists)).WaitAsync(TimeSpan.FromSeconds(1));
+			} catch(TimeoutException) {
+				return null;
+			}
+		}
+
+		public static async Task<string?> OpenGameFile(Window? parent, params string[] extensions)
+		{
+			Window? owner = parent ?? ApplicationHelper.GetMainWindow();
+			if(_gamePickerPending || owner == null || !owner.IsVisible) {
+				return null;
+			}
+
+			_gamePickerPending = true;
+			try {
+				// Let the menu close and restore focus before showing the native picker.
+				await Dispatcher.Yield(DispatcherPriority.Input);
+				string? folder = null;
+				if(OperatingSystem.IsWindows() || extensions.Contains(RomExt)) {
+					folder = await GetGameFolderAsync();
+				}
+				if(OperatingSystem.IsWindows() && App.IsPc98Mode) {
+					folder ??= ConfigManager.HomeFolder;
+				}
+				return owner.IsVisible ? await OpenFile(folder, owner, extensions) : null;
+			} finally {
+				_gamePickerPending = false;
+			}
+		}
+
 		public static async Task<string?> OpenFile(string? initialFolder, Window? parent, params string[] extensions)
 		{
 			if(!((parent ?? ApplicationHelper.GetMainWindow()) is Window wnd)) {
@@ -51,7 +99,11 @@ namespace Mesen.Utilities
 			try {
 				List<FilePickerFileType> filter = new List<FilePickerFileType>();
 				foreach(string ext in extensions) {
-					if(ext == FileDialogHelper.RomExt) {
+					if(ext == RomExt && App.IsPc98Mode) {
+						filter.Add(new FilePickerFileType("PC-98 disk images") {
+							Patterns = Pc98Drives.BootFormats.Select(format => "*." + format).ToArray()
+						});
+					} else if(ext == RomExt) {
 						List<string> patterns = new() {
 							"*.sfc", "*.fig", "*.smc", "*.bs", "*.st", "*.spc",
 							"*.nes", "*.fds", "*.qd", "*.unif", "*.unf", "*.studybox", "*.nsf", "*.nsfe",

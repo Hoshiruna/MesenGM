@@ -1,4 +1,5 @@
 ﻿using Avalonia.Media.Imaging;
+using Mesen.Config;
 using Mesen.Config.Shortcuts;
 using Mesen.Localization;
 using Mesen.Utilities;
@@ -18,8 +19,38 @@ namespace Mesen.Interop
 		public const string DllName = "MesenCore.dll";
 		private const string DllPath = EmuApi.DllName;
 
+		[DllImport(DllPath)]
+		[return: MarshalAs(UnmanagedType.I1)]
+		public static extern bool Pc98Start(
+			[MarshalAs(UnmanagedType.LPUTF8Str)] string profileId, InteropPc98Config config,
+			[MarshalAs(UnmanagedType.LPUTF8Str)] string hardDisk,
+			[MarshalAs(UnmanagedType.LPUTF8Str)] string floppy1,
+			[MarshalAs(UnmanagedType.LPUTF8Str)] string floppy2,
+			[MarshalAs(UnmanagedType.LPUTF8Str)] string cd, uint writeProtect);
+
+		[DllImport(DllPath)]
+		public static extern void Pc98SetProfileCapture([MarshalAs(UnmanagedType.I1)] bool keyboard, [MarshalAs(UnmanagedType.I1)] bool mouse);
+
+		[DllImport(DllPath)]
+		[return: MarshalAs(UnmanagedType.I1)]
+		public static extern bool Pc98ChangeDisk(int drive, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, [MarshalAs(UnmanagedType.I1)] bool writeProtect);
+
+		[DllImport(DllPath)]
+		[return: MarshalAs(UnmanagedType.I1)]
+		public static extern bool Pc98GetRuntimeStatus(out Pc98RuntimeStatus status);
+
+		[DllImport(DllPath)]
+		private static extern int Pc98GetDriveInfo(int drive, [Out] byte[] path, uint capacity);
+
+		public static (int Mode, string Path) GetPc98Drive(int drive)
+		{
+			byte[] path = new byte[4096];
+			int mode = Pc98GetDriveInfo(drive, path, (uint)path.Length);
+			return (mode, mode > 0 ? Encoding.UTF8.GetString(path, 0, Array.IndexOf(path, (byte)0)) : "");
+		}
+
 		[DllImport(DllPath)][return: MarshalAs(UnmanagedType.I1)] public static extern bool TestDll();
-		[DllImport(DllPath)] public static extern void InitDll();
+		[DllImport(DllPath)] public static extern void InitDll([MarshalAs(UnmanagedType.I1)] bool pc98Mode);
 
 		[DllImport(DllPath, EntryPoint = "GetMesenVersion")] private static extern UInt32 GetMesenVersionWrapper();
 		public static Version GetMesenVersion()
@@ -138,13 +169,13 @@ namespace Mesen.Interop
 		[DllImport(DllPath)] public static extern void SaveStateFile([MarshalAs(UnmanagedType.LPUTF8Str)] string filepath);
 		[DllImport(DllPath)] public static extern void LoadStateFile([MarshalAs(UnmanagedType.LPUTF8Str)] string filepath);
 
-		[DllImport(DllPath, EntryPoint = "GetSaveStatePreview")] private static extern Int32 GetSaveStatePreviewWrapper([MarshalAs(UnmanagedType.LPUTF8Str)] string saveStatePath, [Out] byte[] imgData);
+		[DllImport(DllPath, EntryPoint = "GetSaveStatePreviewWithCapacity")] private static extern Int32 GetSaveStatePreviewWrapper([MarshalAs(UnmanagedType.LPUTF8Str)] string saveStatePath, [Out] byte[] imgData, uint capacity);
 		public static Bitmap? GetSaveStatePreview(string saveStatePath)
 		{
 			if(File.Exists(saveStatePath)) {
-				byte[] buffer = new byte[512 * 478 * 4];
-				Int32 size = EmuApi.GetSaveStatePreviewWrapper(saveStatePath, buffer);
-				if(size > 0) {
+				byte[] buffer = new byte[2 * 1024 * 1024];
+				Int32 size = EmuApi.GetSaveStatePreviewWrapper(saveStatePath, buffer, (uint)buffer.Length);
+				if(size > 0 && size <= buffer.Length) {
 					Array.Resize(ref buffer, size);
 					using(MemoryStream stream = new MemoryStream(buffer)) {
 						return new Bitmap(stream);
@@ -211,7 +242,8 @@ namespace Mesen.Interop
 
 		Ws,
 		Genesis,
-		N64
+		N64,
+		Pc98
 	}
 
 	public enum ConsoleType
@@ -225,6 +257,7 @@ namespace Mesen.Interop
 		Ws = 6,
 		Genesis = 7,
 		N64 = 8,
+		Pc98 = 9,
 	}
 
 	public enum ByteCodeFormat
@@ -237,6 +270,18 @@ namespace Mesen.Interop
 	{
 		public UInt32 DatabaseId;
 		public UInt32 DipSwitchCount;
+	}
+
+	[StructLayout(LayoutKind.Sequential)]
+	public struct Pc98RuntimeStatus
+	{
+		public ulong ExecutedClocks;
+		public uint ClockRate;
+		public uint SpeedPercent;
+		public uint Mounted;
+		public uint Activity;
+		public uint Memory;
+		public uint Sound;
 	}
 
 	public struct InteropRomInfo
@@ -263,6 +308,8 @@ namespace Mesen.Interop
 		public ConsoleType ConsoleType = ConsoleType.Snes;
 		public InteropDipSwitchInfo DipSwitches;
 		public HashSet<CpuType> CpuTypes = new HashSet<CpuType>();
+
+		public bool SupportsDebugger => Format != RomFormat.Pc98;
 
 		public RomInfo() { }
 

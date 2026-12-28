@@ -34,6 +34,7 @@ private:
 	WsConfig _ws;
 	GenesisConfig _genesis;
 	shared_ptr<const N64Config> _n64 = std::make_shared<N64Config>();
+	Pc98Config _pc98;
 
 	atomic<uint32_t> _flags;
 	atomic<uint64_t> _debuggerFlags;
@@ -100,6 +101,9 @@ public:
 
 	void SetCvConfig(CvConfig& config);
 	CvConfig& GetCvConfig();
+
+	void SetPc98Config(const Pc98Config& config) { _pc98 = config; }
+	const Pc98Config& GetPc98Config() const { return _pc98; }
 
 	void SetWsConfig(WsConfig& config);
 	WsConfig& GetWsConfig();

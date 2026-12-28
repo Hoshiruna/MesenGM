@@ -3791,4 +3791,1712 @@
     <ClInclude Include="N64\Processors\N64RspScalar.inl"><Filter>N64\Processors</Filter></ClInclude>
     <ClInclude Include="N64\Processors\N64RspVector.inl"><Filter>N64\Processors</Filter></ClInclude>
   </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Pc98\Hardware\bios\bios.c">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\bios\bios09.c">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\bios\bios0c.c">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\bios\bios12.c">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\bios\bios13.c">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\bios\bios18.c">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\bios\bios19.c">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\bios\bios1a.c">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\bios\bios1b.c">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\bios\bios1c.c">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\bios\bios1f.c">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\bios\sxsibios.c">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\calendar.c">
+      <Filter>Pc98\Hardware</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\amd98.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\atapicmd.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\board118.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\board14.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\board26k.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\board86.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\boardlol.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\boardmo.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\boardso.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\boardspb.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\boardws.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\boardx2.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\cbuscore.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\cbuspnp.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\cs4231io.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\ideio.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\mpu98ii.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\pc9861k.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\pcm86io.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\scsicmd.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\scsiio.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\cbus\smpu98.c">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\codecnv\eucsjis.c">
+      <Filter>Pc98\Hardware\codecnv</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\codecnv\eucucs2.c">
+      <Filter>Pc98\Hardware\codecnv</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\codecnv\jisucs2.c">
+      <Filter>Pc98\Hardware\codecnv</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\codecnv\sjiseuc.c">
+      <Filter>Pc98\Hardware\codecnv</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\codecnv\sjisucs2.c">
+      <Filter>Pc98\Hardware\codecnv</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\codecnv\tcswap16.c">
+      <Filter>Pc98\Hardware\codecnv</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\codecnv\tcswap32.c">
+      <Filter>Pc98\Hardware\codecnv</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\codecnv\textcnv.c">
+      <Filter>Pc98\Hardware\codecnv</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\codecnv\ucs2sjis.c">
+      <Filter>Pc98\Hardware\codecnv</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\codecnv\ucs2ucs4.c">
+      <Filter>Pc98\Hardware\codecnv</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\codecnv\ucs2utf8.c">
+      <Filter>Pc98\Hardware\codecnv</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\codecnv\ucs4ucs2.c">
+      <Filter>Pc98\Hardware\codecnv</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\codecnv\ucs4utf8.c">
+      <Filter>Pc98\Hardware\codecnv</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\codecnv\utf8ucs2.c">
+      <Filter>Pc98\Hardware\codecnv</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\codecnv\utf8ucs4.c">
+      <Filter>Pc98\Hardware\codecnv</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\common\bmpdata.c">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\common\lstarray.c">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\common\milstr.c">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\common\mimpidef.c">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\common\parts.c">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\common\profile.c">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\common\rect.c">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\common\resize.c">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\common\strres.c">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\common\textfile.c">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\common\wavefile.c">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\cpucore.c">
+      <Filter>Pc98\Hardware\Cpu</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\cpumem.c">
+      <Filter>Pc98\Hardware\Cpu</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\cpu.c">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\cpu_io.c">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\cpu_mem.c">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\ctrlxfer.c">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\debug.c">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\disasm.c">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\exception.c">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\groups.c">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\ia32.c">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\inst_table.c">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\bin_arith.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\bit_byte.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\ctrl_trans.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\data_trans.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\dec_arith.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\flag_ctrl.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\fpu.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\fpu\fpdummy.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\fpu</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\fpu\fpemul_softfloat3.cpp">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\fpu</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\logic_arith.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\misc_inst.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\mmx\3dnow.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\mmx</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\mmx\mmx.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\mmx</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\seg_reg.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\shift_rotate.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\sse2\sse2.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\sse2</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\sse3\sse3.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\sse3</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\sse4\sse4_1.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\sse4</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\sse4\sse4_2.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\sse4</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\sse4a\sse4a.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\sse4a</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\sse\sse.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\sse</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\ssse3\ssse3.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\ssse3</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\string_inst.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\instructions\system_inst.c">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\interface.c">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\paging.c">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\resolve.c">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\segments.c">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Cpu\ia32\task.c">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\debugsub386.c">
+      <Filter>Pc98\Hardware</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\diskimage\cd\cdd_ccd.c">
+      <Filter>Pc98\Hardware\diskimage\cd</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\diskimage\cd\cdd_cue.c">
+      <Filter>Pc98\Hardware\diskimage\cd</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\diskimage\cd\cdd_iso.c">
+      <Filter>Pc98\Hardware\diskimage\cd</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\diskimage\cd\cdd_mds.c">
+      <Filter>Pc98\Hardware\diskimage\cd</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\diskimage\cd\cdd_nrg.c">
+      <Filter>Pc98\Hardware\diskimage\cd</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\diskimage\cddfile.c">
+      <Filter>Pc98\Hardware\diskimage</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\diskimage\fd\fdd_bkdsk.c">
+      <Filter>Pc98\Hardware\diskimage\fd</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\diskimage\fd\fdd_d88.c">
+      <Filter>Pc98\Hardware\diskimage\fd</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\diskimage\fd\fdd_dcp.c">
+      <Filter>Pc98\Hardware\diskimage\fd</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\diskimage\fd\fdd_nfd.c">
+      <Filter>Pc98\Hardware\diskimage\fd</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\diskimage\fd\fdd_vfdd.c">
+      <Filter>Pc98\Hardware\diskimage\fd</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\diskimage\fd\fdd_xdf.c">
+      <Filter>Pc98\Hardware\diskimage\fd</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\diskimage\fddfile.c">
+      <Filter>Pc98\Hardware\diskimage</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\diskimage\img_strres.c">
+      <Filter>Pc98\Hardware\diskimage</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\fdd\newdisk.c">
+      <Filter>Pc98\Hardware\fdd</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\fdd\sxsi.c">
+      <Filter>Pc98\Hardware\fdd</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\fdd\sxsicd.c">
+      <Filter>Pc98\Hardware\fdd</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\fdd\sxsihdd.c">
+      <Filter>Pc98\Hardware\fdd</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\font\font.c">
+      <Filter>Pc98\Hardware\font</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\font\fontdata.c">
+      <Filter>Pc98\Hardware\font</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\font\fontfm7.c">
+      <Filter>Pc98\Hardware\font</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\font\fontmake.c">
+      <Filter>Pc98\Hardware\font</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\font\fontpc88.c">
+      <Filter>Pc98\Hardware\font</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\font\fontpc98.c">
+      <Filter>Pc98\Hardware\font</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\font\fontv98.c">
+      <Filter>Pc98\Hardware\font</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\font\fontx1.c">
+      <Filter>Pc98\Hardware\font</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\font\fontx68k.c">
+      <Filter>Pc98\Hardware\font</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\generic\cmjasts.c">
+      <Filter>Pc98\Hardware\generic</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\generic\cmndraw.c">
+      <Filter>Pc98\Hardware\generic</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\generic\unasm.c">
+      <Filter>Pc98\Hardware\generic</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Host\cmmidi.c">
+      <Filter>Pc98\Hardware\Host</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Host\commng.c">
+      <Filter>Pc98\Hardware\Host</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Host\dosio.c">
+      <Filter>Pc98\Hardware\Host</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Host\fontmng.c">
+      <Filter>Pc98\Hardware\Host</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\Host\timemng.c">
+      <Filter>Pc98\Hardware\Host</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\artic.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\bmsio.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\cgrom.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\cpuio.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\crtc.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\dipsw.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\egc.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\emsio.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\epsonio.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\fdc.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\fdd320.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\gdc.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\gdc_pset.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\gdc_sub.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\iocore.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\mouseif.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\necio.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\nmiio.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\np2sysp.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\pci\98graphbridge.c">
+      <Filter>Pc98\Hardware\io\pci</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\pci\cbusbridge.c">
+      <Filter>Pc98\Hardware\io\pci</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\pcidev.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\pegc.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\printif.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\serial.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\io\sysport.c">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\keystat.c">
+      <Filter>Pc98\Hardware</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\lio\gcircle.c">
+      <Filter>Pc98\Hardware\lio</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\lio\gcopy.c">
+      <Filter>Pc98\Hardware\lio</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\lio\gline.c">
+      <Filter>Pc98\Hardware\lio</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\lio\gpaint.c">
+      <Filter>Pc98\Hardware\lio</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\lio\gpset.c">
+      <Filter>Pc98\Hardware\lio</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\lio\gput1.c">
+      <Filter>Pc98\Hardware\lio</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\lio\groll.c">
+      <Filter>Pc98\Hardware\lio</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\lio\gscreen.c">
+      <Filter>Pc98\Hardware\lio</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\lio\lio.c">
+      <Filter>Pc98\Hardware\lio</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\mem\dmav30.c">
+      <Filter>Pc98\Hardware\mem</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\mem\memegc.c">
+      <Filter>Pc98\Hardware\mem</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\mem\memems.c">
+      <Filter>Pc98\Hardware\mem</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\mem\memepp.c">
+      <Filter>Pc98\Hardware\mem</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\mem\memtram.c">
+      <Filter>Pc98\Hardware\mem</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\mem\memvga.c">
+      <Filter>Pc98\Hardware\mem</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\mem\memvram.c">
+      <Filter>Pc98\Hardware\mem</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\pccore.c">
+      <Filter>Pc98\Hardware</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\adpcmc.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\adpcmg.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\beepc.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\beepg.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\cs4231c.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\cs4231g.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\fmboard.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\getsnd\getsmix.c">
+      <Filter>Pc98\Hardware\sound\getsnd</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\getsnd\getsnd.c">
+      <Filter>Pc98\Hardware\sound\getsnd</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\getsnd\getwave.c">
+      <Filter>Pc98\Hardware\sound\getsnd</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\opl3.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\oplgenc.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\oplgeng.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\opna.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\opngenc.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\opngeng.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\pcm86c.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\pcm86g.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\pcmmix.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\psggenc.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\psggeng.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\rhythmc.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\soundrom.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\tms3631c.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\tms3631g.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\ymzadpcmc.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\sound\ymzadpcmg.c">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\statsave.c">
+      <Filter>Pc98\Hardware</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\vram\dispsync.c">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\vram\makegrex.c">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\vram\makegrph.c">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\vram\maketext.c">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\vram\maketgrp.c">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\vram\palettes.c">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\vram\scrndraw.c">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\vram\scrnsave.c">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\vram\sdraw.c">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Hardware\vram\vram.c">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Pc98Console.cpp">
+      <Filter>Pc98</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Pc98ControlManager.cpp">
+      <Filter>Pc98</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Pc98Debugger.cpp">
+      <Filter>Pc98</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Pc98Expressions.cpp">
+      <Filter>Pc98</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Pc98Host.cpp">
+      <Filter>Pc98</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Pc98Machine.cpp">
+      <Filter>Pc98</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Pc98DiskController.cpp">
+      <Filter>Pc98</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Pc98DiskOverlay.cpp">
+      <Filter>Pc98</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Pc98MediaHistory.cpp">
+      <Filter>Pc98</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Pc98MemoryManager.cpp">
+      <Filter>Pc98</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\Pc98State.cpp">
+      <Filter>Pc98</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\System\Pc98Devices.c">
+      <Filter>Pc98\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\System\Pc98Execution.c">
+      <Filter>Pc98\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\System\Pc98Hardware.c">
+      <Filter>Pc98\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\System\Pc98Snapshot.c">
+      <Filter>Pc98\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\System\Pc98Board.c">
+      <Filter>Pc98\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\System\Pc98Scheduler.cpp">
+      <Filter>Pc98\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\System\Pc98AddressSpace.cpp">
+      <Filter>Pc98\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\System\Pc98FmTimer.cpp">
+      <Filter>Pc98\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\System\Pc98Cpu.cpp">
+      <Filter>Pc98\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\System\Pc98Audio.cpp">
+      <Filter>Pc98\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\System\Pc98Dma.cpp">
+      <Filter>Pc98\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\System\Pc98Drives.cpp">
+      <Filter>Pc98\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\System\Pc98IoBus.cpp">
+      <Filter>Pc98\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\System\Pc98Pic.cpp">
+      <Filter>Pc98\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\System\Pc98Pit.cpp">
+      <Filter>Pc98\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\System\Pc98Rtc.cpp">
+      <Filter>Pc98\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Pc98\System\Pc98Video.cpp">
+      <Filter>Pc98\System</Filter>
+    </ClCompile>
+    <ClInclude Include="Pc98\Hardware\bios\bios.h">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\bios\biosfd80.res">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\bios\biosmem.h">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\bios\fdfmt.h">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\bios\itfrom.res">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </None>
+    <None Include="Pc98\Hardware\bios\keytable.res">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\bios\rsbios.h">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\bios\startup.res">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\bios\sxsibios.h">
+      <Filter>Pc98\Hardware\bios</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\calendar.h">
+      <Filter>Pc98\Hardware</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\amd98.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\atapicmd.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\board118.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\board14.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\board26k.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\board86.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\boardlol.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\boardmo.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\boardso.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\boardspb.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\boardws.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\boardx2.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\cbuscore.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\cbuspnp.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\cs4231io.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\ct1741io.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\ct1745io.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\gpibio.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\cbus\idebios.res">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\cbus\ideio.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\mpu98ii.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\pc9861k.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\pcm86io.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\sasiio.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\cbus\scsibios.res">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\cbus\scsicmd.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\cbus\scsiio.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\cbus\scsiio.tbl">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\cbus\smpu98.h">
+      <Filter>Pc98\Hardware\cbus</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\codecnv\codecnv.h">
+      <Filter>Pc98\Hardware\codecnv</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\codecnv\textcnv.h">
+      <Filter>Pc98\Hardware\codecnv</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\common.h">
+      <Filter>Pc98\Hardware</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\common\_memory.h">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\common\bmpdata.h">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\common\lstarray.h">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\common\milstr.h">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\common\mimpidef.h">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\common\parts.h">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\common\profile.h">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\common\rect.h">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\common\resize.h">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\common\strres.h">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\common\textfile.h">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\common\wavefile.h">
+      <Filter>Pc98\Hardware\common</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\compiler_base.h">
+      <Filter>Pc98\Hardware</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\cpucore.h">
+      <Filter>Pc98\Hardware\Cpu</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\cpumem.h">
+      <Filter>Pc98\Hardware\Cpu</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\cpu.h">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\cpu_io.h">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\cpu_mem.h">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\Cpu\ia32\cpu_mem.mcr">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\ctrlxfer.h">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\exception.h">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\groups.h">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\Cpu\ia32\ia32.mcr">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </None>
+    <None Include="Pc98\Hardware\Cpu\ia32\ia32weak.txt">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </None>
+    <None Include="Pc98\Hardware\Cpu\ia32\ia32xc.mcr">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </None>
+    <None Include="Pc98\Hardware\Cpu\ia32\ia32xc_msc.mcr">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\inst_table.h">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\Cpu\ia32\instructions\arith.mcr">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\bin_arith.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\bit_byte.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\ctrl_trans.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\data_trans.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\dec_arith.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\flag_ctrl.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\fpu\fp.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\fpu</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\fpu\fpumem.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\fpu</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\logic_arith.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\misc_inst.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\mmx\3dnow.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\mmx</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\mmx\mmx.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\mmx</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\Cpu\ia32\instructions\mmx\mmx2.txt">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\mmx</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\seg_reg.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\shift_rotate.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\Cpu\ia32\instructions\shift_rotate.mcr">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </None>
+    <None Include="Pc98\Hardware\Cpu\ia32\instructions\shift_rotatexc.mcr">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </None>
+    <None Include="Pc98\Hardware\Cpu\ia32\instructions\shift_rotatexc_msc.mcr">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\sse2\sse2.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\sse2</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\sse3\sse3.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\sse3</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\sse4\sse4_1.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\sse4</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\sse4\sse4_2.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\sse4</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\sse4a\sse4a.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\sse4a</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\sse\sse.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\sse</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\ssse3\ssse3.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions\ssse3</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\string_inst.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\instructions\system_inst.h">
+      <Filter>Pc98\Hardware\Cpu\ia32\instructions</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\interface.h">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\paging.h">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\resolve.h">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\segments.h">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Cpu\ia32\task.h">
+      <Filter>Pc98\Hardware\Cpu\ia32</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\debugsub.h">
+      <Filter>Pc98\Hardware</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\diskimage\cd\cdd_ccd.h">
+      <Filter>Pc98\Hardware\diskimage\cd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\diskimage\cd\cdd_cue.h">
+      <Filter>Pc98\Hardware\diskimage\cd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\diskimage\cd\cdd_iso.h">
+      <Filter>Pc98\Hardware\diskimage\cd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\diskimage\cd\cdd_mds.h">
+      <Filter>Pc98\Hardware\diskimage\cd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\diskimage\cd\cdd_nrg.h">
+      <Filter>Pc98\Hardware\diskimage\cd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\diskimage\cddfile.h">
+      <Filter>Pc98\Hardware\diskimage</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\diskimage\fd\fdd_bkdsk.h">
+      <Filter>Pc98\Hardware\diskimage\fd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\diskimage\fd\fdd_d88.h">
+      <Filter>Pc98\Hardware\diskimage\fd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\diskimage\fd\fdd_dcp.h">
+      <Filter>Pc98\Hardware\diskimage\fd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\diskimage\fd\fdd_head_d88.h">
+      <Filter>Pc98\Hardware\diskimage\fd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\diskimage\fd\fdd_head_dcp.h">
+      <Filter>Pc98\Hardware\diskimage\fd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\diskimage\fd\fdd_head_nfd.h">
+      <Filter>Pc98\Hardware\diskimage\fd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\diskimage\fd\fdd_head_vfdd.h">
+      <Filter>Pc98\Hardware\diskimage\fd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\diskimage\fd\fdd_nfd.h">
+      <Filter>Pc98\Hardware\diskimage\fd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\diskimage\fd\fdd_vfdd.h">
+      <Filter>Pc98\Hardware\diskimage\fd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\diskimage\fd\fdd_xdf.h">
+      <Filter>Pc98\Hardware\diskimage\fd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\diskimage\fddfile.h">
+      <Filter>Pc98\Hardware\diskimage</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\diskimage\img_common.h">
+      <Filter>Pc98\Hardware\diskimage</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\diskimage\img_strres.h">
+      <Filter>Pc98\Hardware\diskimage</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\diskimage\win9x\img_dosio.h">
+      <Filter>Pc98\Hardware\diskimage\win9x</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\embed\vramhdl.h">
+      <Filter>Pc98\Hardware\embed</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\fdd\d88head.h">
+      <Filter>Pc98\Hardware\fdd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\fdd\diskdrv.h">
+      <Filter>Pc98\Hardware\fdd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\fdd\fdd_mtr.h">
+      <Filter>Pc98\Hardware\fdd</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\fdd\fdd_mtr.res">
+      <Filter>Pc98\Hardware\fdd</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\fdd\hdd_vhd.h">
+      <Filter>Pc98\Hardware\fdd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\fdd\hdd_vpc.h">
+      <Filter>Pc98\Hardware\fdd</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\fdd\hddboot.res">
+      <Filter>Pc98\Hardware\fdd</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\fdd\newdisk.h">
+      <Filter>Pc98\Hardware\fdd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\fdd\sxsi.h">
+      <Filter>Pc98\Hardware\fdd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\fdd\sxsicd.h">
+      <Filter>Pc98\Hardware\fdd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\fdd\sxsihdd.h">
+      <Filter>Pc98\Hardware\fdd</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\font\font.h">
+      <Filter>Pc98\Hardware\font</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\font\fontdata.h">
+      <Filter>Pc98\Hardware\font</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\font\fontdata.res">
+      <Filter>Pc98\Hardware\font</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\font\fontmake.h">
+      <Filter>Pc98\Hardware\font</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\font\readme.txt">
+      <Filter>Pc98\Hardware\font</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\generic\cmjasts.h">
+      <Filter>Pc98\Hardware\generic</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\generic\cmndraw.h">
+      <Filter>Pc98\Hardware\generic</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\generic\hostdrv.h">
+      <Filter>Pc98\Hardware\generic</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\generic\keydisp.h">
+      <Filter>Pc98\Hardware\generic</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\generic\minifont.res">
+      <Filter>Pc98\Hardware\generic</Filter>
+    </None>
+    <None Include="Pc98\Hardware\generic\readme.txt">
+      <Filter>Pc98\Hardware\generic</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\generic\softkbd.h">
+      <Filter>Pc98\Hardware\generic</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\generic\unasm.h">
+      <Filter>Pc98\Hardware\generic</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\generic\unasmdef.tbl">
+      <Filter>Pc98\Hardware\generic</Filter>
+    </None>
+    <None Include="Pc98\Hardware\generic\unasmfpu.tbl">
+      <Filter>Pc98\Hardware\generic</Filter>
+    </None>
+    <None Include="Pc98\Hardware\generic\unasmop.tbl">
+      <Filter>Pc98\Hardware\generic</Filter>
+    </None>
+    <None Include="Pc98\Hardware\generic\unasmop3.tbl">
+      <Filter>Pc98\Hardware\generic</Filter>
+    </None>
+    <None Include="Pc98\Hardware\generic\unasmop8.tbl">
+      <Filter>Pc98\Hardware\generic</Filter>
+    </None>
+    <None Include="Pc98\Hardware\generic\unasmstr.tbl">
+      <Filter>Pc98\Hardware\generic</Filter>
+    </None>
+    <None Include="Pc98\Hardware\Host\ank12.res">
+      <Filter>Pc98\Hardware\Host</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\Host\cmmidi.h">
+      <Filter>Pc98\Hardware\Host</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Host\commng.h">
+      <Filter>Pc98\Hardware\Host</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Host\dosio.h">
+      <Filter>Pc98\Hardware\Host</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Host\fontmng.h">
+      <Filter>Pc98\Hardware\Host</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Host\joymng.h">
+      <Filter>Pc98\Hardware\Host</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Host\mousemng.h">
+      <Filter>Pc98\Hardware\Host</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Host\oemtext.h">
+      <Filter>Pc98\Hardware\Host</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Host\scrnmng.h">
+      <Filter>Pc98\Hardware\Host</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Host\timemng.h">
+      <Filter>Pc98\Hardware\Host</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\Host\trace.h">
+      <Filter>Pc98\Hardware\Host</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\artic.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\bmsio.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\cgrom.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\cpuio.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\crtc.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\dipsw.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\dmac.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\egc.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\emsio.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\epsonio.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\fdc.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\fdd320.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\gdc.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\gdc_cmd.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\io\gdc_cmd.tbl">
+      <Filter>Pc98\Hardware\io</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\io\gdc_pset.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\gdc_sub.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\iocore.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\io\iocore16.tbl">
+      <Filter>Pc98\Hardware\io</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\io\lsidef.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\mouseif.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\necio.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\nmiio.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\np2sysp.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\pci\98graphbridge.h">
+      <Filter>Pc98\Hardware\io\pci</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\pci\cbusbridge.h">
+      <Filter>Pc98\Hardware\io\pci</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\pcidev.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\pegc.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\pic.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\pit.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\printif.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\serial.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\sysport.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\io\upd4990.h">
+      <Filter>Pc98\Hardware\io</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\keystat.h">
+      <Filter>Pc98\Hardware</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\keystat.tbl">
+      <Filter>Pc98\Hardware</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\lio\lio.h">
+      <Filter>Pc98\Hardware\lio</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\lio\lio.res">
+      <Filter>Pc98\Hardware\lio</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\mem\dmav30.h">
+      <Filter>Pc98\Hardware\mem</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\mem\dmax86.h">
+      <Filter>Pc98\Hardware\mem</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\mem\memegc.h">
+      <Filter>Pc98\Hardware\mem</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\mem\memems.h">
+      <Filter>Pc98\Hardware\mem</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\mem\memepp.h">
+      <Filter>Pc98\Hardware\mem</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\mem\memtram.h">
+      <Filter>Pc98\Hardware\mem</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\mem\memvga.h">
+      <Filter>Pc98\Hardware\mem</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\mem\memvram.h">
+      <Filter>Pc98\Hardware\mem</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\nevent.h">
+      <Filter>Pc98\Hardware</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\np2_thread.h">
+      <Filter>Pc98\Hardware</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\pccore.h">
+      <Filter>Pc98\Hardware</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\adpcm.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\beep.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\cs4231.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\ct1741.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\fmboard.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\getsnd\getsnd.h">
+      <Filter>Pc98\Hardware\sound\getsnd</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\sound\getsnd\getsndmn.mcr">
+      <Filter>Pc98\Hardware\sound\getsnd</Filter>
+    </None>
+    <None Include="Pc98\Hardware\sound\getsnd\getsndst.mcr">
+      <Filter>Pc98\Hardware\sound\getsnd</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\sound\opl3.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\oplgen.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\oplgencfg.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\opna.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\opngen.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\opngencfg.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\opntimer.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\pcm86.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\pcmmix.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\psggen.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\rhythm.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\s98.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\sndmtcs.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\sound.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\soundrom.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\tms3631.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\sound\ymzadpcm.h">
+      <Filter>Pc98\Hardware\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\statsave.h">
+      <Filter>Pc98\Hardware</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\statsave.tbl">
+      <Filter>Pc98\Hardware</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\vram\dispsync.h">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\vram\makegrex.h">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\vram\makegrph.h">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\vram\makegrph.mcr">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\vram\maketext.h">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\vram\maketgrp.h">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\vram\palettes.h">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\vram\scrndraw.h">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\vram\scrnsave.h">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\vram\sdraw.h">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClInclude>
+    <None Include="Pc98\Hardware\vram\sdraw.mcr">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </None>
+    <None Include="Pc98\Hardware\vram\sdrawex.mcr">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </None>
+    <ClInclude Include="Pc98\Hardware\vram\videofilter.h">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\vram\vram.h">
+      <Filter>Pc98\Hardware\vram</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Hardware\wab\cirrus_vga_extern.h">
+      <Filter>Pc98\Hardware\wab</Filter>
+    </ClInclude>
+    <None Include="Pc98\Licenses\LICENSE">
+      <Filter>Pc98\Licenses</Filter>
+    </None>
+    <None Include="Pc98\Licenses\LICENSE-I386C-FPU.TXT">
+      <Filter>Pc98\Licenses</Filter>
+    </None>
+    <None Include="Pc98\Licenses\LICENSE-I386C-SIMD.TXT">
+      <Filter>Pc98\Licenses</Filter>
+    </None>
+    <None Include="Pc98\Licenses\LICENSE-I386C.TXT">
+      <Filter>Pc98\Licenses</Filter>
+    </None>
+    <None Include="Pc98\Licenses\LICENSE-LIO.TXT">
+      <Filter>Pc98\Licenses</Filter>
+    </None>
+    <None Include="Pc98\Licenses\LICENSE-ZLIB.TXT">
+      <Filter>Pc98\Licenses</Filter>
+    </None>
+    <None Include="Pc98\Licenses\LICENSE.TXT">
+      <Filter>Pc98\Licenses</Filter>
+    </None>
+    <None Include="Pc98\Licenses\全体説明.txt">
+      <Filter>Pc98\Licenses</Filter>
+    </None>
+    <ClInclude Include="Pc98\Pc98Console.h">
+      <Filter>Pc98</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Pc98ControlManager.h">
+      <Filter>Pc98</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Pc98Debugger.h">
+      <Filter>Pc98</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Pc98Machine.h">
+      <Filter>Pc98</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Pc98DiskController.h">
+      <Filter>Pc98</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Pc98DiskOverlay.h">
+      <Filter>Pc98</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Pc98MediaHistory.h">
+      <Filter>Pc98</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Pc98MemoryManager.h">
+      <Filter>Pc98</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\Pc98Types.h">
+      <Filter>Pc98</Filter>
+    </ClInclude>
+    <None Include="Pc98\CheckSources.py">
+      <Filter>Pc98</Filter>
+    </None>
+    <None Include="Pc98\Sources.md">
+      <Filter>Pc98</Filter>
+    </None>
+    <ClInclude Include="Pc98\System\compiler.h">
+      <Filter>Pc98\System</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\System\Pc98Communication.h">
+      <Filter>Pc98\System</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\System\Pc98Debug.h">
+      <Filter>Pc98\System</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\System\Pc98EventQueue.h">
+      <Filter>Pc98\System</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\System\Pc98Hardware.h">
+      <Filter>Pc98\System</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\System\Pc98AddressSpace.h">
+      <Filter>Pc98\System</Filter>
+    </ClInclude>
+    <None Include="Pc98\System\Pc98Sections.inc">
+      <Filter>Pc98\System</Filter>
+    </None>
+    <ClInclude Include="Pc98\System\Pc98Host.h">
+      <Filter>Pc98\System</Filter>
+    </ClInclude>
+    <ClInclude Include="Pc98\System\Pc98StateStream.h">
+      <Filter>Pc98\System</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="Pc98">
+      <UniqueIdentifier>{2c1a631e-87c1-514f-a28d-960b2e15fb87}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware">
+      <UniqueIdentifier>{197b6b30-f122-50f4-848a-03fb4a48650b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\Cpu">
+      <UniqueIdentifier>{944c3ef2-fee1-5041-916f-232350b5e338}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\Cpu\ia32">
+      <UniqueIdentifier>{68960342-1ccb-54ac-84f8-f411cda505ac}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\Cpu\ia32\instructions">
+      <UniqueIdentifier>{f43d7eac-7d9a-5727-a3e0-de4ed7d1b2b4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\Cpu\ia32\instructions\fpu">
+      <UniqueIdentifier>{85e52dbc-0393-5e11-b6ce-08f17c317e8d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\Cpu\ia32\instructions\mmx">
+      <UniqueIdentifier>{f0133141-47d2-527b-9f51-87b812db8f17}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\Cpu\ia32\instructions\sse">
+      <UniqueIdentifier>{d438a897-0d7a-57d7-8911-dca6489120e2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\Cpu\ia32\instructions\sse2">
+      <UniqueIdentifier>{e4dd200d-7551-5ff3-843a-613d741d65db}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\Cpu\ia32\instructions\sse3">
+      <UniqueIdentifier>{0bca83f9-071b-5fef-827f-90769f476b25}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\Cpu\ia32\instructions\sse4">
+      <UniqueIdentifier>{67a9e965-e984-5edc-9ba5-4f43f3640fd7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\Cpu\ia32\instructions\sse4a">
+      <UniqueIdentifier>{cdf4727f-e65b-5758-876d-b442650cf7ac}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\Cpu\ia32\instructions\ssse3">
+      <UniqueIdentifier>{d3e5f2bd-225b-54fa-bb24-b52b778e41e5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\Host">
+      <UniqueIdentifier>{0c0dda6a-508f-5c24-9818-41486a7e2c01}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\bios">
+      <UniqueIdentifier>{485cb1c6-6818-5a6a-9c26-422e2ab0f697}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\cbus">
+      <UniqueIdentifier>{c3fa26be-b027-5931-bbd5-6ddb0aa1d3af}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\codecnv">
+      <UniqueIdentifier>{84d7e7b2-61eb-5102-8a10-8efc1578db44}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\common">
+      <UniqueIdentifier>{c1b244de-86c1-54b0-9760-c28fb9ee55e7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\diskimage">
+      <UniqueIdentifier>{dfb59447-2447-506d-95a0-eb3660b7fad0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\diskimage\cd">
+      <UniqueIdentifier>{efb5a0b8-28c4-559b-a44c-d799bff44f08}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\diskimage\fd">
+      <UniqueIdentifier>{a33803e1-3e02-56c5-b9bb-a4b731496ad0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\diskimage\win9x">
+      <UniqueIdentifier>{8406405d-5a5a-56a4-a5ee-18a1e994db90}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\embed">
+      <UniqueIdentifier>{4f537424-48be-5f77-921a-2c658a0423bf}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\fdd">
+      <UniqueIdentifier>{d8bb94f5-7c3a-52b2-8ed8-1c8e3dc28632}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\font">
+      <UniqueIdentifier>{bcb39891-6b02-592f-be08-da5d553e396f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\generic">
+      <UniqueIdentifier>{22208b76-d15a-5c3f-be9f-2f3acd96da5e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\io">
+      <UniqueIdentifier>{19177c30-c4c9-501d-b137-797697fb94b1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\io\pci">
+      <UniqueIdentifier>{bb318fd6-e1f6-5360-8fc6-5a875ce804db}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\lio">
+      <UniqueIdentifier>{ad74cf43-e491-5957-a612-b0aab999c1a4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\mem">
+      <UniqueIdentifier>{86ab608e-7c23-5c8f-8709-f63791e7ab71}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\sound">
+      <UniqueIdentifier>{0b782368-97c4-53e7-9c71-d03bcd541619}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\sound\getsnd">
+      <UniqueIdentifier>{1a7d293f-23cf-5279-857a-cd0986b913d4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\vram">
+      <UniqueIdentifier>{c5187c4f-8d2c-5254-b395-f1d154c35ed4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Hardware\wab">
+      <UniqueIdentifier>{bc8db0dd-d2b8-508c-8f2b-8fb2329cf8ee}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\Licenses">
+      <UniqueIdentifier>{3223a0b8-b9b8-5d4d-be7e-2e3ac4facd17}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pc98\System">
+      <UniqueIdentifier>{31ce5fd2-fc2b-5ac2-8ee1-21e3036e12d1}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
 </Project>

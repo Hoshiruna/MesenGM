@@ -7,6 +7,7 @@ using Mesen.Windows;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -16,6 +17,16 @@ namespace Mesen.Utilities
 {
 	public static class FirmwareHelper
 	{
+		public static bool HasPc98FirmwareFiles()
+		{
+			try {
+				return Directory.EnumerateFiles(ConfigManager.Pc98FirmwareFolder).Any();
+			} catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {
+				EmuApi.WriteLogEntry("[UI] Could not read the PC-98 firmware folder: " + ex.Message);
+				return false;
+			}
+		}
+
 		public static string GetFileHash(string filename)
 		{
 			using(SHA256 sha256Hash = SHA256.Create()) {

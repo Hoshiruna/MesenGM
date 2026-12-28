@@ -8,11 +8,11 @@ class Emulator;
 class RewindData
 {
 private:
+	uint32_t _stateSize = 0;
 	vector<uint8_t> _saveStateData;
 	vector<uint8_t> _uncompressedData;
 
-	template<typename T>
-	void ProcessXorState(T& data, deque<RewindData>& prevStates, int32_t position);
+	bool ProcessXorState(vector<uint8_t>& data, deque<RewindData>& prevStates, int32_t position);
 
 public:
 	std::deque<ControlDeviceState> InputLogs[BaseControlDevice::PortCount];
@@ -25,6 +25,6 @@ public:
 
 	void ResetToStart();
 
-	void LoadState(Emulator* emu, deque<RewindData>& prevStates, int32_t position = -1, bool sendNotification = true);
-	void SaveState(Emulator* emu, deque<RewindData>& prevStates, int32_t position = -1);
+	bool LoadState(Emulator* emu, deque<RewindData>& prevStates, int32_t position = -1, bool sendNotification = true);
+	void CompressState(vector<uint8_t>& data, deque<RewindData>& prevStates);
 };

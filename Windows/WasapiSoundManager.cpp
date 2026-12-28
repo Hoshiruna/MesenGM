@@ -8,63 +8,170 @@
 #include <mmdeviceapi.h>
 #include <audioclient.h>
 #include <Functiondiscoverykeys_devpkey.h>
+#include <utility>
 #include <wrl/client.h>
 
 using Microsoft::WRL::ComPtr;
 
-WasapiSoundManager::WasapiSoundManager(Emulator* emu)
+WasapiSoundManager::WasapiSoundManager(Emulator* emu) : _emu(emu)
 {
-	_emu = emu;
-
-	StartMtaThread();
-
-	if(Initialize(48000, true)) {
+	const AudioConfig& config = _emu->GetSettings()->GetAudioConfig();
+	_requestedDevice = config.AudioDevice ? config.AudioDevice : "";
+	std::promise<bool> ready;
+	auto initialized = ready.get_future();
+	_worker = std::thread(&WasapiSoundManager::Run, this, std::move(ready), config.AudioLatency);
+	if(initialized.get()) {
 		_emu->GetSoundMixer()->RegisterAudioDevice(this);
 	} else {
-		Release();
+		_worker.join();
 		MessageManager::DisplayMessage("Error", "CouldNotInitializeAudioSystem");
 	}
 }
 
 WasapiSoundManager::~WasapiSoundManager()
 {
-	if(_emu && _emu->GetSoundMixer()) {
+	if(!_worker.joinable()) {
+		return;
+	}
+	if(_emu->GetSoundMixer()) {
 		_emu->GetSoundMixer()->RegisterAudioDevice(nullptr);
 	}
-	Release();
-	StopMtaThread();
+	SendCommand(Command::Shutdown);
+	_worker.join();
 }
 
-void WasapiSoundManager::StartMtaThread()
+void WasapiSoundManager::Run(std::promise<bool> ready, uint32_t latency)
 {
-	//Create an idle thread to ensure MTA is enabled while WASAPI is active
-	//This is to avoid calling CoInitializeEx on the thread that initalizes WASAPI,
-	//which can break some things by enabling MTA on a random C# thread, especially in AOT builds.
-	//Using CoIncrementMTAUsage would simplify this, but is not supported on Windows 7.
-	HANDLE readyEvent = CreateEvent(nullptr, TRUE, FALSE, nullptr);
-	HANDLE stopEvent = CreateEvent(nullptr, TRUE, FALSE, nullptr);
-
-	std::thread([readyEvent, stopEvent]() {
-		HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-		SetEvent(readyEvent);
-		WaitForSingleObject(stopEvent, INFINITE);
-		CloseHandle(stopEvent);
-		if(SUCCEEDED(hr)) {
-			CoUninitialize();
-		}
-	}).detach();
-
-	WaitForSingleObject(readyEvent, INFINITE);
-	CloseHandle(readyEvent);
-	_mtaStopEvent = stopEvent;
-}
-
-void WasapiSoundManager::StopMtaThread()
-{
-	if(_mtaStopEvent) {
-		SetEvent(_mtaStopEvent);
-		_mtaStopEvent = nullptr;
+	// The caller can be a Windows pool thread that the Shell later needs as an STA.
+	HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+	if(FAILED(hr)) {
+		LogError("CoInitializeEx failed.", hr);
+		ready.set_value(false);
+		return;
 	}
+
+	SelectDevice(_requestedDevice);
+	bool initialized = Initialize(48000, true, latency);
+	ready.set_value(initialized);
+	if(initialized) {
+		ProcessRequests();
+	}
+	Release();
+	CoUninitialize();
+}
+
+void WasapiSoundManager::ProcessRequests()
+{
+	AudioBuffer buffer;
+	string deviceName;
+	while(true) {
+		std::unique_lock<std::mutex> lock(_mutex);
+		_statistics = BaseSoundManager::GetStatistics();
+		_wake.wait(lock, [this] {
+			return _command != Command::None || _queued > 0 || !_deviceRequests.empty();
+		});
+
+		// Never hold the queue lock across calls into the audio driver.
+		if(_command != Command::None) {
+			Command command = std::exchange(_command, Command::None);
+			lock.unlock();
+			if(command == Command::Shutdown) {
+				return;
+			}
+			StopPlayback(command == Command::Stop);
+		} else if(!_deviceRequests.empty()) {
+			auto request = std::move(_deviceRequests.front());
+			_deviceRequests.pop_front();
+			lock.unlock();
+			request.set_value(EnumerateDevices());
+		} else {
+			std::swap(buffer, _buffers[_readIndex]);
+			_readIndex = (_readIndex + 1) % _buffers.size();
+			_queued--;
+			deviceName = _requestedDevice;
+			lock.unlock();
+
+			WriteBuffer(buffer, deviceName);
+			UpdateLatency(buffer.FastForward);
+		}
+	}
+}
+
+void WasapiSoundManager::SendCommand(Command command)
+{
+	{
+		std::lock_guard<std::mutex> lock(_mutex);
+		_queued = 0;
+		// A subsequent pause must not cancel a pending buffer reset.
+		if(command != Command::Pause || _command == Command::None) {
+			_command = command;
+		}
+	}
+	_wake.notify_one();
+}
+
+void WasapiSoundManager::Pause()
+{
+	SendCommand(Command::Pause);
+}
+
+void WasapiSoundManager::Stop()
+{
+	SendCommand(Command::Stop);
+}
+
+AudioStatistics WasapiSoundManager::GetStatistics()
+{
+	std::lock_guard<std::mutex> lock(_mutex);
+	return _statistics;
+}
+
+void WasapiSoundManager::PlayBuffer(int16_t* soundBuffer, uint32_t sampleCount, uint32_t sampleRate, bool isStereo)
+{
+	{
+		std::lock_guard<std::mutex> lock(_mutex);
+		if(_queued == _buffers.size()) {
+			// Bound the backlog when emulation runs faster than the output device.
+			return;
+		}
+
+		AudioBuffer& buffer = _buffers[(_readIndex + _queued) % _buffers.size()];
+		buffer.Samples.assign(soundBuffer, soundBuffer + sampleCount * (isStereo ? 2 : 1));
+		buffer.SampleRate = sampleRate;
+		buffer.Stereo = isStereo;
+		buffer.Latency = _emu->GetSettings()->GetAudioConfig().AudioLatency;
+		buffer.FastForward = _emu->GetSettings()->IsFastForward();
+		_queued++;
+	}
+	_wake.notify_one();
+}
+
+void WasapiSoundManager::ProcessEndOfFrame()
+{
+	const char* device = _emu->GetSettings()->GetAudioConfig().AudioDevice;
+	std::lock_guard<std::mutex> lock(_mutex);
+	_requestedDevice = device ? device : "";
+}
+
+void WasapiSoundManager::SetAudioDevice(string deviceName)
+{
+	std::lock_guard<std::mutex> lock(_mutex);
+	_requestedDevice = std::move(deviceName);
+}
+
+string WasapiSoundManager::GetAvailableDevices()
+{
+	if(!_worker.joinable()) {
+		return "Default||";
+	}
+	std::promise<string> request;
+	auto result = request.get_future();
+	{
+		std::lock_guard<std::mutex> lock(_mutex);
+		_deviceRequests.push_back(std::move(request));
+	}
+	_wake.notify_one();
+	return result.get();
 }
 
 vector<WasapiSoundManager::SoundDeviceInfo> WasapiSoundManager::GetAvailableDeviceInfo()
@@ -113,7 +220,7 @@ vector<WasapiSoundManager::SoundDeviceInfo> WasapiSoundManager::GetAvailableDevi
 	return devices;
 }
 
-string WasapiSoundManager::GetAvailableDevices()
+string WasapiSoundManager::EnumerateDevices()
 {
 	string deviceString = "Default||";
 	for(SoundDeviceInfo device : GetAvailableDeviceInfo()) {
@@ -122,34 +229,26 @@ string WasapiSoundManager::GetAvailableDevices()
 	return deviceString;
 }
 
-void WasapiSoundManager::SetAudioDevice(string deviceName)
+bool WasapiSoundManager::SelectDevice(const string& deviceName)
 {
 	if(_audioDeviceName == deviceName) {
-		return;
+		return false;
 	}
 
 	_audioDeviceName = deviceName;
-	if(deviceName == "Default") {
-		_audioDeviceId = "";
-		_needReset = true;
-	} else {
-		bool found = false;
-		for(SoundDeviceInfo& device : GetAvailableDeviceInfo()) {
+	// An empty ID selects the default endpoint if the requested device is missing.
+	string deviceId;
+	if(!deviceName.empty() && deviceName != "Default") {
+		for(const SoundDeviceInfo& device : GetAvailableDeviceInfo()) {
 			if(device.Description == deviceName) {
-				found = true;
-				if(_audioDeviceId != device.Id) {
-					_audioDeviceId = device.Id;
-					_needReset = true;
-				}
+				deviceId = device.Id;
 				break;
 			}
 		}
-
-		if(!found) {
-			_audioDeviceId = "";
-			_needReset = true;
-		}
 	}
+	bool changed = deviceId != _audioDeviceId;
+	_audioDeviceId = std::move(deviceId);
+	return changed;
 }
 
 void WasapiSoundManager::LogError(const char* msg, HRESULT hr)
@@ -164,16 +263,17 @@ void WasapiSoundManager::LogError(const char* msg, HRESULT hr)
 		0,
 		NULL);
 
-	string errorMsg(messageBuffer, size);
+	string errorMsg = size ? string(messageBuffer, size) : "";
 	LocalFree(messageBuffer);
 	MessageManager::Log("[WASAPI] " + string(msg) + " Error: " + errorMsg + " (" + std::to_string(hr) + ")");
 }
 
-bool WasapiSoundManager::Initialize(uint32_t sampleRate, bool isStereo)
+bool WasapiSoundManager::Initialize(uint32_t sampleRate, bool isStereo, uint32_t latency)
 {
 	HRESULT hr;
 	_sampleRate = sampleRate;
 	_isStereo = isStereo;
+	_latency = latency;
 
 	ComPtr<IMMDeviceEnumerator> enumerator;
 	hr = CoCreateInstance(__uuidof(MMDeviceEnumerator), NULL, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (void**)&enumerator);
@@ -214,8 +314,7 @@ bool WasapiSoundManager::Initialize(uint32_t sampleRate, bool isStereo)
 	waveFormat.cbSize = 0;
 
 	//Make the buffer at least 100ms long, or 2x the size of the requested latency (whichever is bigger)
-	int32_t latency = _emu->GetSettings()->GetAudioConfig().AudioLatency;
-	REFERENCE_TIME bufferDuration = (REFERENCE_TIME)std::max(50, latency) * 10000 * 2;
+	REFERENCE_TIME bufferDuration = (REFERENCE_TIME)std::max(50U, latency) * 10000 * 2;
 
 	//Init in shared mode
 	hr = _audioClient->Initialize(
@@ -250,74 +349,59 @@ bool WasapiSoundManager::Initialize(uint32_t sampleRate, bool isStereo)
 
 void WasapiSoundManager::Release()
 {
-	Stop();
+	StopPlayback(true);
 	_renderClient.Reset();
 	_audioClient.Reset();
-	_needReset = false;
 }
 
-void WasapiSoundManager::Pause()
+void WasapiSoundManager::StopPlayback(bool reset)
 {
 	if(_playing && _audioClient) {
 		_audioClient->Stop();
 		_playing = false;
 	}
-}
-
-void WasapiSoundManager::Stop()
-{
-	if(_audioClient) {
-		_audioClient->Stop();
-		_audioClient->Reset();
-		_playing = false;
-	}
-	ResetStats();
-}
-
-void WasapiSoundManager::Play()
-{
-	if(!_playing && _audioClient && SUCCEEDED(_audioClient->Start())) {
-		_playing = true;
-	}
-}
-
-void WasapiSoundManager::ProcessEndOfFrame()
-{
-	if(_audioClient) {
-		UINT32 paddingFrames = 0;
-		HRESULT hr = _audioClient->GetCurrentPadding(&paddingFrames);
-
-		if(SUCCEEDED(hr)) {
-			uint32_t bytesPerFrame = (_isStereo ? 2 : 1) * sizeof(int16_t);
-			uint32_t paddingBytes = paddingFrames * bytesPerFrame;
-			ProcessLatency(0, paddingBytes);
-		} else {
-			LogError("IAudioClient::GetCurrentPadding failed.", hr);
+	if(reset) {
+		if(_audioClient) {
+			_audioClient->Reset();
 		}
-	}
-
-	AudioConfig& cfg = _emu->GetSettings()->GetAudioConfig();
-	SetAudioDevice(cfg.AudioDevice);
-
-	if(_averageLatency > 0 && !_emu->GetSettings()->IsFastForward() && std::abs(_averageLatency - cfg.AudioLatency) > 50) {
-		//Latency is way off (over 50ms gap), stop audio & start again
-		Stop();
+		_waitForHalfBuffer = false;
+		ResetStats();
 	}
 }
 
-void WasapiSoundManager::PlayBuffer(int16_t* soundBuffer, uint32_t sampleCount, uint32_t sampleRate, bool isStereo)
+void WasapiSoundManager::UpdateLatency(bool fastForward)
 {
 	if(!_audioClient) {
 		return;
 	}
+	UINT32 paddingFrames = 0;
+	HRESULT hr = _audioClient->GetCurrentPadding(&paddingFrames);
+	if(FAILED(hr)) {
+		LogError("IAudioClient::GetCurrentPadding failed.", hr);
+		return;
+	}
 
-	uint32_t latency = _emu->GetSettings()->GetAudioConfig().AudioLatency;
-	if(_sampleRate != sampleRate || _isStereo != isStereo || _needReset || latency != _previousLatency) {
-		_previousLatency = latency;
+	uint32_t bytesPerFrame = (_isStereo ? 2 : 1) * sizeof(int16_t);
+	ProcessLatency(0, paddingFrames * bytesPerFrame);
+
+	if(_averageLatency > 0 && !fastForward && std::abs(_averageLatency - _latency) > 50) {
+		StopPlayback(true);
+	} else if(!_playing && paddingFrames > _sampleRate * _latency / 1000) {
+		_playing = SUCCEEDED(_audioClient->Start());
+	}
+}
+
+void WasapiSoundManager::WriteBuffer(const AudioBuffer& buffer, const string& deviceName)
+{
+	bool deviceChanged = SelectDevice(deviceName);
+	if(deviceChanged || _sampleRate != buffer.SampleRate || _isStereo != buffer.Stereo || _latency != buffer.Latency) {
 		Release();
-		if(!Initialize(sampleRate, isStereo)) {
+		if(!Initialize(buffer.SampleRate, buffer.Stereo, buffer.Latency)) {
 			Release();
 		}
+	}
+	if(!_audioClient) {
+		return;
 	}
 
 	UINT32 paddingFrames = 0;
@@ -328,23 +412,21 @@ void WasapiSoundManager::PlayBuffer(int16_t* soundBuffer, uint32_t sampleCount, 
 	}
 
 	if(paddingFrames == 0) {
-		//Out of frames in the buffer, assume this caused a buffer underrun / audio glitch
+		// An empty buffer during playback indicates an underrun.
 		_bufferUnderrunEventCount++;
 	}
 
-	if(_waitForHalfBuffer && _emu->GetSettings()->IsFastForward() && paddingFrames > 0 && (_bufferFrameCount / paddingFrames) < 2) {
-		//Waiting for the buffer to be half-empty until new audio data is sent again
+	if(_waitForHalfBuffer && buffer.FastForward && paddingFrames > 0 && (_bufferFrameCount / paddingFrames) < 2) {
 		return;
 	}
 	_waitForHalfBuffer = false;
 
+	uint32_t sampleCount = (uint32_t)(buffer.Samples.size() / (_isStereo ? 2 : 1));
 	UINT32 availableFrames = _bufferFrameCount - paddingFrames;
 	UINT32 framesToWrite = std::min(sampleCount, availableFrames);
 
-	if(sampleCount >= availableFrames && _emu->GetSettings()->IsFastForward()) {
-		//This write will fill the buffer. When fast forwarding, use this as a trigger
-		//to stop sending new audio until the buffer is half empty again.
-		//This makes the audio sound better while fast forwarding
+	if(sampleCount >= availableFrames && buffer.FastForward) {
+		// During fast-forward, resume writes once the buffer is half empty.
 		_waitForHalfBuffer = true;
 	}
 
@@ -352,19 +434,11 @@ void WasapiSoundManager::PlayBuffer(int16_t* soundBuffer, uint32_t sampleCount, 
 		uint8_t* data = nullptr;
 		hr = _renderClient->GetBuffer(framesToWrite, &data);
 		if(SUCCEEDED(hr)) {
-			uint32_t bytesPerFrame = (isStereo ? 2 : 1) * sizeof(int16_t);
-			memcpy(data, soundBuffer, framesToWrite * bytesPerFrame);
+			uint32_t bytesPerFrame = (_isStereo ? 2 : 1) * sizeof(int16_t);
+			memcpy(data, buffer.Samples.data(), framesToWrite * bytesPerFrame);
 			_renderClient->ReleaseBuffer(framesToWrite, 0);
 		} else {
 			LogError("IAudioRenderClient::GetBuffer failed.", hr);
-		}
-	}
-
-	if(!_playing) {
-		uint32_t sampleLatency = (uint32_t)((float)(sampleRate * latency) / 1000.0f);
-		_audioClient->GetCurrentPadding(&paddingFrames);
-		if(paddingFrames > sampleLatency) {
-			Play();
 		}
 	}
 }

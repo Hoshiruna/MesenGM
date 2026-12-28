@@ -13,7 +13,7 @@ namespace Mesen.Utilities
 	{
 		public static SingleInstance Instance { get; private set; } = new SingleInstance();
 
-		private static Guid _identifier = new Guid("{A46696B7-2D1C-4CC5-A52F-40BCAF094AEF}");
+		private const string InstanceName = "a46696b7-2d1c-4cc5-a52f-40bcaf094aef";
 
 		private Mutex? _mutex;
 		private FileStream? _lockFileStream;
@@ -22,7 +22,11 @@ namespace Mesen.Utilities
 		private bool _firstInstance = false;
 
 		public bool FirstInstance => _firstInstance || !ConfigManager.Config.Preferences.SingleInstance;
-		public event EventHandler<ArgumentsReceivedEventArgs>? ArgumentsReceived;
+
+		// A second launch can arrive while the first window is still asking for a mode.
+		private readonly TaskCompletionSource<Action<string[]>> _argumentHandler = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+		public void SetArgumentHandler(Action<string[]> handler) => _argumentHandler.SetResult(handler);
 
 		public void Init(string[] args)
 		{
@@ -36,7 +40,7 @@ namespace Mesen.Utilities
 					_firstInstance = false;
 				}
 			} else {
-				_mutex = new Mutex(true, "Global\\" + _identifier.ToString(), out _firstInstance);
+				_mutex = new Mutex(true, "Global\\" + InstanceName, out _firstInstance);
 			}
 
 			if(_firstInstance || !ConfigManager.Config.Preferences.SingleInstance) {
@@ -49,7 +53,8 @@ namespace Mesen.Utilities
 		private bool PassArgumentsToFirstInstance(string[] args)
 		{
 			try {
-				using(NamedPipeClientStream client = new NamedPipeClientStream(_identifier.ToString())) {
+				using(NamedPipeClientStream client = new NamedPipeClientStream(InstanceName))
+				{
 					using(StreamWriter writer = new StreamWriter(client)) {
 						client.Connect(200);
 
@@ -83,7 +88,7 @@ namespace Mesen.Utilities
 		{
 			try {
 				while(true) {
-					using NamedPipeServerStream server = new NamedPipeServerStream(_identifier.ToString());
+					using NamedPipeServerStream server = new NamedPipeServerStream(InstanceName);
 					using StreamReader reader = new StreamReader(server);
 					server.WaitForConnection();
 
@@ -98,9 +103,7 @@ namespace Mesen.Utilities
 						}
 					}
 
-					Task.Run(() => {
-						ArgumentsReceived?.Invoke(this, new ArgumentsReceivedEventArgs(args.ToArray()));
-					});
+					_ = DispatchArguments(args.ToArray());
 				}
 			} catch(Exception ex) {
 				Console.WriteLine("ListenForArguments error: " + ex.ToString());
@@ -108,6 +111,12 @@ namespace Mesen.Utilities
 				Thread.Sleep(10000);
 				Task.Run(() => ListenForArguments());
 			}
+		}
+
+		private async Task DispatchArguments(string[] args)
+		{
+			Action<string[]> handler = await _argumentHandler.Task;
+			handler(args);
 		}
 
 		#region IDisposable
@@ -138,15 +147,5 @@ namespace Mesen.Utilities
 			GC.SuppressFinalize(this);
 		}
 		#endregion
-	}
-
-	public class ArgumentsReceivedEventArgs : EventArgs
-	{
-		public string[] Args { get; }
-
-		public ArgumentsReceivedEventArgs(string[] args)
-		{
-			Args = args;
-		}
 	}
 }

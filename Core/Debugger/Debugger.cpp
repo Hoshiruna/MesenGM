@@ -47,6 +47,7 @@
 #include "GBA/Debugger/GbaDebugger.h"
 #include "GBA/GbaTypes.h"
 #include "WS/Debugger/WsDebugger.h"
+#include "Pc98/Pc98Debugger.h"
 #include "WS/WsTypes.h"
 #include "Shared/BaseControlManager.h"
 #include "Shared/EmuSettings.h"
@@ -99,6 +100,7 @@ Debugger::Debugger(Emulator* emu, IConsole* console)
 			case CpuType::Pce: debugger.reset(new PceDebugger(this)); break;
 			case CpuType::Sms: debugger.reset(new SmsDebugger(this)); break;
 			case CpuType::Gba: debugger.reset(new GbaDebugger(this)); break;
+			case CpuType::I386: debugger.reset(new Pc98Debugger(this)); break;
 			case CpuType::Ws: debugger.reset(new WsDebugger(this)); break;
 			case CpuType::GenesisM68K:
 			case CpuType::GenesisZ80: debugger.reset(new GenesisDebugger(this, type)); break;
@@ -199,6 +201,7 @@ uint64_t Debugger::GetCpuCycleCount()
 		case CpuType::GenesisM68K:
 		case CpuType::GenesisZ80: return GetDebugger<type, GenesisDebugger>()->GetCpuCycleCount(false);
 		case CpuType::Gba: return GetDebugger<type, GbaDebugger>()->GetCpuCycleCount();
+		case CpuType::I386: return GetDebugger<type, Pc98Debugger>()->GetCpuCycleCount();
 		case CpuType::Ws: return GetDebugger<type, WsDebugger>()->GetCpuCycleCount();
 		default: return 0; break;
 	}
@@ -247,6 +250,7 @@ void Debugger::ProcessInstruction()
 		case CpuType::Pce: GetDebugger<type, PceDebugger>()->ProcessInstruction(); break;
 		case CpuType::Sms: GetDebugger<type, SmsDebugger>()->ProcessInstruction(); break;
 		case CpuType::Gba: GetDebugger<type, GbaDebugger>()->ProcessInstruction(); break;
+		case CpuType::I386: GetDebugger<type, Pc98Debugger>()->ProcessInstruction(); break;
 		case CpuType::Ws: GetDebugger<type, WsDebugger>()->ProcessInstruction(); break;
 		case CpuType::GenesisM68K:
 		case CpuType::GenesisZ80: GetDebugger<type, GenesisDebugger>()->ProcessInstruction(); break;
@@ -285,6 +289,7 @@ void Debugger::ProcessMemoryRead(uint32_t addr, T& value, MemoryOperationType op
 		case CpuType::GenesisM68K:
 		case CpuType::GenesisZ80: GetDebugger<type, GenesisDebugger>()->ProcessMemory(addr, (uint8_t)value, opType); break;
 		case CpuType::Gba: GetDebugger<CpuType::Gba, GbaDebugger>()->ProcessRead<accessWidth>(addr, value, opType); break;
+		case CpuType::I386: break; // Physical accesses use ProcessMemoryAccess.
 		case CpuType::Ws:
 			if constexpr(accessWidth <= 2) {
 				GetDebugger<CpuType::Ws, WsDebugger>()->ProcessRead<accessWidth>(addr, value, opType);
@@ -320,6 +325,7 @@ bool Debugger::ProcessMemoryWrite(uint32_t addr, T& value, MemoryOperationType o
 		case CpuType::GenesisM68K:
 		case CpuType::GenesisZ80: GetDebugger<type, GenesisDebugger>()->ProcessMemory(addr, (uint8_t)value, opType); break;
 		case CpuType::Gba: GetDebugger<CpuType::Gba, GbaDebugger>()->ProcessWrite<accessWidth>(addr, value, opType); break;
+		case CpuType::I386: break; // Physical accesses use ProcessMemoryAccess.
 		case CpuType::Ws:
 			if constexpr(accessWidth <= 2) {
 				GetDebugger<CpuType::Ws, WsDebugger>()->ProcessWrite<accessWidth>(addr, value, opType);
@@ -617,6 +623,13 @@ void Debugger::ProcessEvent(EventType type, std::optional<CpuType> cpuTypeOpt)
 	switch(type) {
 		default: break;
 
+		case EventType::EndFrame:
+			if(evtCpuType == CpuType::I386 && GetDebugger<CpuType::I386, Pc98Debugger>()->EndFrame()) {
+				// A halted CPU may not reach another instruction hook to service a break request.
+				ProcessHaltedCpu<CpuType::I386>();
+			}
+			break;
+
 		case EventType::InputPolled:
 			_debuggers[(int)evtCpuType].Debugger->ProcessInputOverrides(_inputOverrides);
 			break;
@@ -752,6 +765,7 @@ void Debugger::PauseOnNextFrame()
 		case CpuType::Pce: Step(CpuType::Pce, 243, StepType::SpecificScanline, BreakSource::PpuStep); break;
 		case CpuType::Sms: Step(CpuType::Sms, 240, StepType::SpecificScanline, BreakSource::PpuStep); break;
 		case CpuType::Gba: Step(CpuType::Gba, 160, StepType::SpecificScanline, BreakSource::PpuStep); break;
+		case CpuType::I386: Step(CpuType::I386, 1, StepType::PpuFrame, BreakSource::PpuStep); break;
 		case CpuType::Ws: Step(CpuType::Ws, 145, StepType::SpecificScanline, BreakSource::PpuStep); break;
 		case CpuType::GenesisM68K: Step(CpuType::GenesisM68K, 1, StepType::PpuFrame, BreakSource::PpuStep); break;
 	}
@@ -842,6 +856,7 @@ bool Debugger::IsDebugWindowOpened(CpuType cpuType)
 		case CpuType::Pce: return _settings->CheckDebuggerFlag(DebuggerFlags::PceDebuggerEnabled);
 		case CpuType::Sms: return _settings->CheckDebuggerFlag(DebuggerFlags::SmsDebuggerEnabled);
 		case CpuType::Gba: return _settings->CheckDebuggerFlag(DebuggerFlags::GbaDebuggerEnabled);
+		case CpuType::I386: return true;
 		case CpuType::Ws: return _settings->CheckDebuggerFlag(DebuggerFlags::WsDebuggerEnabled);
 		case CpuType::GenesisM68K: return _settings->CheckDebuggerFlag(DebuggerFlags::GenesisM68KDebuggerEnabled);
 		case CpuType::GenesisZ80: return _settings->CheckDebuggerFlag(DebuggerFlags::GenesisZ80DebuggerEnabled);
@@ -901,6 +916,7 @@ void Debugger::GetCpuState(BaseState& dstState, CpuType cpuType)
 		case CpuType::Pce: memcpy(&dstState, &srcState, sizeof(PceCpuState)); break;
 		case CpuType::Sms: memcpy(&dstState, &srcState, sizeof(SmsCpuState)); break;
 		case CpuType::Gba: memcpy(&dstState, &srcState, sizeof(GbaCpuState)); break;
+		case CpuType::I386: memcpy(&dstState, &srcState, sizeof(Pc98CpuState)); break;
 		case CpuType::Ws: memcpy(&dstState, &srcState, sizeof(WsCpuState)); break;
 		case CpuType::GenesisM68K: memcpy(&dstState, &srcState, sizeof(GenesisM68KState)); break;
 		case CpuType::GenesisZ80: memcpy(&dstState, &srcState, sizeof(GenesisZ80State)); break;
@@ -924,6 +940,7 @@ void Debugger::SetCpuState(BaseState& srcState, CpuType cpuType)
 		case CpuType::Pce: memcpy(&dstState, &srcState, sizeof(PceCpuState)); break;
 		case CpuType::Sms: memcpy(&dstState, &srcState, sizeof(SmsCpuState)); break;
 		case CpuType::Gba: memcpy(&dstState, &srcState, sizeof(GbaCpuState)); break;
+		case CpuType::I386: break; // PC-98 registers are read-only.
 		case CpuType::Ws: memcpy(&dstState, &srcState, sizeof(WsCpuState)); break;
 	}
 }
@@ -980,6 +997,7 @@ void Debugger::GetPpuState(BaseState& state, CpuType cpuType)
 			break;
 		}
 
+		case CpuType::I386: break;
 		case CpuType::Ws: {
 			GetDebugger<CpuType::Ws, WsDebugger>()->GetPpuState(state);
 			break;
@@ -1034,6 +1052,7 @@ void Debugger::SetPpuState(BaseState& state, CpuType cpuType)
 			break;
 		}
 
+		case CpuType::I386: break;
 		case CpuType::Ws: {
 			GetDebugger<CpuType::Ws, WsDebugger>()->SetPpuState(state);
 			break;
@@ -1153,6 +1172,7 @@ bool Debugger::SaveRomToDisk(string filename, bool saveAsIps, CdlStripOption str
 		case CpuType::Pce: return GetDebugger<CpuType::Pce, PceDebugger>()->SaveRomToDisk(filename, saveAsIps, stripOption);
 		case CpuType::Sms: return GetDebugger<CpuType::Sms, SmsDebugger>()->SaveRomToDisk(filename, saveAsIps, stripOption);
 		case CpuType::Gba: return GetDebugger<CpuType::Gba, GbaDebugger>()->SaveRomToDisk(filename, saveAsIps, stripOption);
+		case CpuType::I386: return false;
 		case CpuType::Ws: return GetDebugger<CpuType::Ws, WsDebugger>()->SaveRomToDisk(filename, saveAsIps, stripOption);
 	}
 
@@ -1296,6 +1316,11 @@ template void Debugger::ProcessInstruction<CpuType::GenesisM68K>();
 template void Debugger::ProcessInstruction<CpuType::GenesisZ80>();
 template void Debugger::ProcessInstruction<CpuType::Gba>();
 template void Debugger::ProcessInstruction<CpuType::Ws>();
+template void Debugger::ProcessInstruction<CpuType::I386>();
+template void Debugger::ProcessMemoryAccess<CpuType::I386, MemoryType::Pc98Memory, MemoryOperationType::Read>(uint32_t addr, uint8_t& value);
+template void Debugger::ProcessMemoryAccess<CpuType::I386, MemoryType::Pc98Memory, MemoryOperationType::Write>(uint32_t addr, uint8_t& value);
+template void Debugger::ProcessMemoryAccess<CpuType::I386, MemoryType::Pc98Port, MemoryOperationType::Read>(uint32_t addr, uint8_t& value);
+template void Debugger::ProcessMemoryAccess<CpuType::I386, MemoryType::Pc98Port, MemoryOperationType::Write>(uint32_t addr, uint8_t& value);
 
 template void Debugger::ProcessMemoryRead<CpuType::Snes>(uint32_t addr, uint8_t& value, MemoryOperationType opType);
 template void Debugger::ProcessMemoryRead<CpuType::Sa1>(uint32_t addr, uint8_t& value, MemoryOperationType opType);

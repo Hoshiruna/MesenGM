@@ -35,6 +35,8 @@ namespace Mesen.Config
 		[ObservableProperty] public partial SmsConfig Sms { get; set; } = new();
 		[ObservableProperty] public partial CvConfig Cv { get; set; } = new();
 		[ObservableProperty] public partial GbaConfig Gba { get; set; } = new();
+		[ObservableProperty] public partial Pc98Config Pc98 { get; set; } = new();
+		public List<Pc98Profile> Pc98Profiles { get; set; } = new();
 		[ObservableProperty] public partial WsConfig Ws { get; set; } = new();
 		[ObservableProperty] public partial GenesisConfig Genesis { get; set; } = new();
 		[ObservableProperty] public partial N64Config N64 { get; set; } = new();
@@ -81,22 +83,28 @@ namespace Mesen.Config
 			Serialize(ConfigManager.ConfigFile);
 		}
 
-		public void ApplyConfig()
+		public void ApplyConfig() => ApplyConfig(App.IsPc98Mode);
+
+		public void ApplyConfig(bool pc98Mode)
 		{
 			Video.ApplyConfig();
 			Audio.ApplyConfig();
 			Input.ApplyConfig();
 			Emulation.ApplyConfig();
-			Gameboy.ApplyConfig();
-			Gba.ApplyConfig();
-			PcEngine.ApplyConfig();
-			Nes.ApplyConfig();
-			Snes.ApplyConfig();
-			Sms.ApplyConfig();
-			Cv.ApplyConfig();
-			Ws.ApplyConfig();
-			Genesis.ApplyConfig();
-			N64.ApplyConfig();
+			if(pc98Mode) {
+				Pc98.ApplyConfig();
+			} else {
+				Gameboy.ApplyConfig();
+				Gba.ApplyConfig();
+				PcEngine.ApplyConfig();
+				Nes.ApplyConfig();
+				Snes.ApplyConfig();
+				Sms.ApplyConfig();
+				Cv.ApplyConfig();
+				Ws.ApplyConfig();
+				Genesis.ApplyConfig();
+				N64.ApplyConfig();
+			}
 			Preferences.ApplyConfig();
 			AudioPlayer.ApplyConfig();
 			Debug.ApplyConfig();
@@ -165,6 +173,10 @@ namespace Mesen.Config
 				N64.InitializeDefaults();
 			}
 
+			if(ConfigUpgrade < (int)ConfigUpgradeHint.Pc98Input) {
+				Pc98.InitializeDefaults();
+			}
+
 			if(ConfigUpgrade < (int)ConfigUpgradeHint.WindowsAudioLatency) {
 				//Set audio back down to 30ms when upgrading from DirectSound to WASAPI
 				if(OperatingSystem.IsWindows()) {
@@ -189,6 +201,7 @@ namespace Mesen.Config
 				Ws.InitializeDefaults(DefaultKeyMappings);
 				Genesis.InitializeDefaults(DefaultKeyMappings);
 				N64.InitializeDefaults();
+				Pc98.InitializeDefaults();
 				ConfigUpgrade = (int)ConfigUpgradeHint.NextValue - 1;
 			}
 			Preferences.InitializeDefaultShortcuts();
@@ -370,6 +383,7 @@ namespace Mesen.Config
 		WindowsAudioLatency,
 		GenesisInput,
 		N64Input,
+		Pc98Input,
 		NextValue,
 	}
 }

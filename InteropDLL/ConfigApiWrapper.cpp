@@ -70,6 +70,13 @@ extern "C"
 		_emu->GetSettings()->SetCvConfig(config);
 	}
 
+	static_assert(sizeof(Pc98Config) == 56, "Keep InteropPc98Config in sync");
+
+	DllExport void __stdcall SetPc98Config(Pc98Config config)
+	{
+		_emu->GetSettings()->SetPc98Config(config);
+	}
+
 	DllExport void __stdcall SetWsConfig(WsConfig config)
 	{
 		_emu->GetSettings()->SetWsConfig(config);

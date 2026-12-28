@@ -63,7 +63,7 @@ namespace Mesen.Utilities
 
 				case EmulatorShortcut.ToggleFullscreen: _mainWindow.ToggleFullscreen(); break;
 
-				case EmulatorShortcut.OpenFile: OpenFile(); break;
+				case EmulatorShortcut.OpenFile: _mainWindow.OpenFile(); break;
 				case EmulatorShortcut.IncreaseSpeed: IncreaseEmulationSpeed(); break;
 				case EmulatorShortcut.DecreaseSpeed: DecreaseEmulationSpeed(); break;
 
@@ -103,8 +103,9 @@ namespace Mesen.Utilities
 				case EmulatorShortcut.SaveStateToFile: SaveStateToFile(); break;
 
 				case EmulatorShortcut.LoadLastSession:
-					string filename = FolderHelper.GetRecentGamePath(MainWindowModel.RomInfo);
-					LoadRomHelper.LoadRecentGame(filename, true);
+					if(MainWindowModel.GetLastSessionPath() is string filename) {
+						LoadRomHelper.LoadRecentGame(filename, true);
+					}
 					break;
 
 				case EmulatorShortcut.LoadStateDialog:
@@ -228,21 +229,6 @@ namespace Mesen.Utilities
 			filename = string.Join("_", filename.Split(Path.GetInvalidFileNameChars()));
 
 			return Path.Combine(folder, filename);
-		}
-
-		private async void OpenFile()
-		{
-			string? initialFolder = null;
-			if(ConfigManager.Config.Preferences.OverrideGameFolder && Directory.Exists(ConfigManager.Config.Preferences.GameFolder)) {
-				initialFolder = ConfigManager.Config.Preferences.GameFolder;
-			} else {
-				initialFolder = ConfigManager.Config.RecentFiles.Items.Count > 0 ? ConfigManager.Config.RecentFiles.Items[0].RomFile.Folder : null;
-			}
-
-			string? filename = await FileDialogHelper.OpenFile(initialFolder, _mainWindow, FileDialogHelper.RomExt);
-			if(filename != null) {
-				LoadRomHelper.LoadFile(filename);
-			}
 		}
 
 		enum VideoLayer

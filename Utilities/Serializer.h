@@ -90,6 +90,12 @@ private:
 	bool _hasError = false;
 
 private:
+	Serializer(uint32_t version, vector<uint8_t>&& buffer) : _data(std::move(buffer)), _version(version), _saving(true)
+	{
+		_data.clear();
+		_data.push_back(0); // Uncompressed binary stream marker
+	}
+
 	bool LoadFromTextFormat(istream& file);
 	string NormalizeName(const char* name, int index);
 	void UpdatePrefix();
@@ -244,6 +250,40 @@ public:
 	SerializeFormat GetFormat() { return _format; }
 	vector<string>& GetMapKeys() { return _mapSaveKeys; }
 	vector<SerializeMapValue>& GetMapValues() { return _mapSaveValues; }
+
+	// Write the same bytes as SaveTo(..., 0) without a round trip through a stringstream.
+	template<typename Writer>
+	static bool SaveUncompressed(uint32_t version, vector<uint8_t>& buffer, Writer write)
+	{
+		Serializer s(version, std::move(buffer));
+		write(s);
+		buffer = std::move(s._data);
+		return !s.HasError();
+	}
+
+	void ReserveAdditional(size_t size) { _data.reserve(_data.size() + size); }
+
+	// A device stream may need to backfill headers before its final size is known.
+	template<typename Writer>
+	uint32_t AppendBinary(const char* name, Writer write)
+	{
+		string key = GetKey(name, -1);
+		CheckDuplicateKey(key);
+		_data.insert(_data.end(), key.begin(), key.end());
+		_data.push_back(0);
+		const size_t lengthOffset = _data.size();
+		WriteValue(uint32_t { 0 });
+		const size_t start = _data.size();
+		if(!write(_data)) {
+			SetErrorFlag();
+			return 0;
+		}
+		const uint32_t size = static_cast<uint32_t>(_data.size() - start);
+		for(size_t i = 0; i < sizeof(size); i++) {
+			_data[lengthOffset + i] = static_cast<uint8_t>(size >> (8 * i));
+		}
+		return size;
+	}
 
 	void SetErrorFlag() { _hasError = true; }
 	bool HasError() { return _hasError; }
@@ -493,6 +533,12 @@ public:
 		}
 	}
 
+	uint32_t GetStoredSize(const char* name)
+	{
+		auto value = _values.find(GetKey(name, -1));
+		return value == _values.end() ? 0 : value->second.Size;
+	}
+
 	bool ContainsKey(const char* name)
 	{
 		string key = GetKey(name, -1);
@@ -512,7 +558,7 @@ public:
 	void PushNamePrefix(const char* name, int index = -1);
 	void PopNamePrefix();
 	void SaveTo(ostream& file, int compressionLevel = 1);
-	bool LoadFrom(istream& file);
+	bool LoadFrom(istream& file, uint32_t sizeLimit = 0);
 	void LoadFromMap(unordered_map<string, SerializeMapValue>& map);
 };
 
@@ -543,7 +589,7 @@ template<> inline void Serializer::Stream(string& value, const char* name, int i
 			auto result = _values.find(key);
 			if(result != _values.end()) {
 				SerializeValue& savedValue = result->second;
-				value = string(savedValue.DataPtr, savedValue.DataPtr + savedValue.Size);
+				value = savedValue.Size ? string(reinterpret_cast<const char*>(savedValue.DataPtr), savedValue.Size) : string();
 			} else {
 				value = "";
 			}

@@ -168,6 +168,7 @@ unordered_map<string, int64_t>* ExpressionEvaluator::GetAvailableTokens()
 		case CpuType::Pce: return &GetPceTokens();
 		case CpuType::Sms: return &GetSmsTokens();
 		case CpuType::Gba: return &GetGbaTokens();
+		case CpuType::I386: return &GetPc98Tokens();
 		case CpuType::Ws: return &GetWsTokens();
 		case CpuType::GenesisM68K: return &GenesisM68KTokens;
 		case CpuType::GenesisZ80: return &GenesisZ80Tokens;
@@ -526,6 +527,7 @@ int64_t ExpressionEvaluator::Evaluate(ExpressionData& data, EvalResultType& resu
 								case CpuType::Pce: token = GetPceTokenValue(token, resultType); break;
 								case CpuType::Sms: token = GetSmsTokenValue(token, resultType); break;
 								case CpuType::Gba: token = GetGbaTokenValue(token, resultType); break;
+								case CpuType::I386: token = GetPc98TokenValue(token); break;
 								case CpuType::Ws: token = GetWsTokenValue(token, resultType); break;
 								case CpuType::GenesisM68K:
 								case CpuType::GenesisZ80: token = GetGenesisToken(_cpuDebugger, static_cast<GenesisConsole*>(_debugger->GetConsole()), _cpuType, token); break;

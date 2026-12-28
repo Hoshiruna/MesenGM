@@ -83,6 +83,11 @@ namespace Mesen.Debugger.Windows
 
 		public static void OpenWindowAtAddress(CpuType cpuType, int address)
 		{
+			if(cpuType == CpuType.I386) {
+				DebugWindowManager.GetOrOpenDebugWindow(() => new Pc98DebuggerWindow()).ScrollToAddress((uint)address);
+				return;
+			}
+
 			DebuggerWindow? debugger = DebugWindowManager.GetDebugWindow<DebuggerWindow>(wnd => wnd.CpuType == cpuType);
 			if(debugger == null) {
 				debugger = DebugWindowManager.OpenDebugWindow<DebuggerWindow>(() => new DebuggerWindow(cpuType, address));
