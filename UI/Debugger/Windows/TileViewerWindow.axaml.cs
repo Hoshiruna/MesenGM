@@ -60,7 +60,6 @@ namespace Mesen.Debugger.Windows
 			if(IsGenesisViewer) {
 				GenesisViewer.StartRefreshTimer(this, _model.Config.RefreshTiming, _model.RefreshData, () => _model.HasGenesisSnapshot);
 			}
-			_model.RefreshData();
 		}
 
 		protected override void OnClosing(WindowClosingEventArgs e)
