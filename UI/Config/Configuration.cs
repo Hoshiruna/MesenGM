@@ -12,6 +12,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Mesen.Config
 {
@@ -36,7 +37,6 @@ namespace Mesen.Config
 		[ObservableProperty] public partial CvConfig Cv { get; set; } = new();
 		[ObservableProperty] public partial GbaConfig Gba { get; set; } = new();
 		[ObservableProperty] public partial Pc98Config Pc98 { get; set; } = new();
-		public List<Pc98Profile> Pc98Profiles { get; set; } = new();
 		[ObservableProperty] public partial WsConfig Ws { get; set; } = new();
 		[ObservableProperty] public partial GenesisConfig Genesis { get; set; } = new();
 		[ObservableProperty] public partial N64Config N64 { get; set; } = new();
@@ -52,6 +52,10 @@ namespace Mesen.Config
 		[ObservableProperty] public partial HistoryViewerConfig HistoryViewer { get; set; } = new();
 		[ObservableProperty] public partial MainWindowConfig MainWindow { get; set; } = new();
 		[ObservableProperty] public partial McpServerConfig McpServer { get; set; } = new();
+
+		[JsonPropertyName("Pc98Profiles")]
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public LegacyPc98Profile[]? LegacyPc98Profiles { get; set; }
 
 		public DefaultKeyMappingType DefaultKeyMappings { get; set; } = DefaultKeyMappingType.Xbox | DefaultKeyMappingType.ArrowKeys;
 
@@ -177,6 +181,10 @@ namespace Mesen.Config
 				Pc98.InitializeDefaults();
 			}
 
+			if(ConfigUpgrade < (int)ConfigUpgradeHint.SinglePc98Machine) {
+				UpgradePc98Settings();
+			}
+
 			if(ConfigUpgrade < (int)ConfigUpgradeHint.WindowsAudioLatency) {
 				//Set audio back down to 30ms when upgrading from DirectSound to WASAPI
 				if(OperatingSystem.IsWindows()) {
@@ -186,6 +194,27 @@ namespace Mesen.Config
 
 			ConfigUpgrade = (int)ConfigUpgradeHint.NextValue - 1;
 			Version = EmuApi.GetMesenVersion().ToString(3);
+		}
+
+		private void UpgradePc98Settings()
+		{
+			// The old machine list didn't record which entry was last used.
+			if(LegacyPc98Profiles?.FirstOrDefault() is { } machine) {
+				Pc98 = machine.Settings;
+				Pc98.Drives = machine.Drives;
+				Pc98.LegacyStorageId = machine.Id;
+				if(ConfigManager.DisableSaveSettings) {
+					return;
+				}
+
+				try {
+					BackupSettings(ConfigManager.ConfigFile);
+				} catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {
+					// Keep the original list in settings.json if we can't back it up.
+					return;
+				}
+			}
+			LegacyPc98Profiles = null;
 		}
 
 		public void InitializeDefaults()
@@ -384,6 +413,7 @@ namespace Mesen.Config
 		GenesisInput,
 		N64Input,
 		Pc98Input,
+		SinglePc98Machine,
 		NextValue,
 	}
 }

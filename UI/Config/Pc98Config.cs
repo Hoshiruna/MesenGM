@@ -20,6 +20,10 @@ public partial class Pc98Config : BaseConfig<Pc98Config>
 	[ObservableProperty] public partial UInt32 MouseSensitivity { get; set; } = 5;
 	[ObservableProperty] public partial bool Midi { get; set; }
 	[ObservableProperty] public partial KeyMapping Joystick { get; set; } = new();
+	[ObservableProperty] public partial Pc98Drives Drives { get; set; } = new();
+
+	// Keep using the original disk overlays and save slots after upgrading.
+	public Guid? LegacyStorageId { get; set; }
 
 	public void InitializeDefaults()
 	{
@@ -33,10 +37,10 @@ public partial class Pc98Config : BaseConfig<Pc98Config>
 
 	public void ApplyConfig()
 	{
-		ConfigApi.SetPc98Config(ToInterop());
+		ConfigApi.SetPc98Config(ToInterop(), LegacyStorageId?.ToString("N") ?? "");
 	}
 
-	public InteropPc98Config ToInterop()
+	private InteropPc98Config ToInterop()
 	{
 		return new InteropPc98Config {
 			Model = (uint)Model, Multiplier = Multiplier, Memory = Memory,

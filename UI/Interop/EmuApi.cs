@@ -22,14 +22,10 @@ namespace Mesen.Interop
 		[DllImport(DllPath)]
 		[return: MarshalAs(UnmanagedType.I1)]
 		public static extern bool Pc98Start(
-			[MarshalAs(UnmanagedType.LPUTF8Str)] string profileId, InteropPc98Config config,
 			[MarshalAs(UnmanagedType.LPUTF8Str)] string hardDisk,
 			[MarshalAs(UnmanagedType.LPUTF8Str)] string floppy1,
 			[MarshalAs(UnmanagedType.LPUTF8Str)] string floppy2,
 			[MarshalAs(UnmanagedType.LPUTF8Str)] string cd, uint writeProtect);
-
-		[DllImport(DllPath)]
-		public static extern void Pc98SetProfileCapture([MarshalAs(UnmanagedType.I1)] bool keyboard, [MarshalAs(UnmanagedType.I1)] bool mouse);
 
 		[DllImport(DllPath)]
 		[return: MarshalAs(UnmanagedType.I1)]

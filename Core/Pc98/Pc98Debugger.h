@@ -49,5 +49,6 @@ public:
 	int64_t GetRowId(uint32_t offset) override;
 	void GetExecutionTrace(TraceRow& row, uint32_t offset) override;
 	void Clear() override { _trace.clear(); }
-	void SetOptions(TraceLoggerOptions options) override { _enabled = options.Enabled; }
+	void SetOptions(TraceLoggerOptions options) override { SetEnabled(options.Enabled); }
+	void SetEnabled(bool enabled) override;
 };

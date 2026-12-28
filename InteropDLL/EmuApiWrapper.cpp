@@ -154,28 +154,15 @@ extern "C"
 		}
 	}
 
-	DllExport bool __stdcall Pc98Start(const char* profileId, Pc98Config config, const char* hardDisk, const char* floppy1, const char* floppy2, const char* cd, uint32_t writeProtect)
+	DllExport bool __stdcall Pc98Start(const char* hardDisk, const char* floppy1, const char* floppy2, const char* cd, uint32_t writeProtect)
 	{
 		Pc98Startup media;
-		media.ProfileId = profileId;
-		if(!media.ProfileId.empty() && (media.ProfileId.size() != 32 || media.ProfileId.find_first_not_of("0123456789abcdef") != string::npos)) {
-			return false;
-		}
-		media.Settings = config;
 		media.HardDisk = hardDisk;
 		media.Floppies = { floppy1, floppy2 };
 		media.Cd = cd;
 		media.WriteProtect = { (writeProtect & 1) != 0, (writeProtect & 2) != 0 };
 		_emu->GetGameClient()->Disconnect();
 		return _emu->StartPc98(media);
-	}
-
-	DllExport void __stdcall Pc98SetProfileCapture(bool keyboard, bool mouse)
-	{
-		auto console = _emu->GetConsole();
-		if(console && console->GetConsoleType() == ConsoleType::Pc98) {
-			static_cast<Pc98Console*>(console.get())->GetMachine().SetProfileCapture(keyboard, mouse);
-		}
 	}
 
 	DllExport bool __stdcall Pc98GetRuntimeStatus(Pc98RuntimeStatus& status)

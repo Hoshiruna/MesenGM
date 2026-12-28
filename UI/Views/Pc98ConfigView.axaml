@@ -29,46 +29,43 @@
 						</ComboBox>
 					</Grid>
 					<CheckBox Content="{l:Translate clock}" IsChecked="{Binding Config.BaseClock20}" />
-					<CheckBox IsVisible="{Binding !IsProfile}" Content="{l:Translate overlay}" IsChecked="{Binding Config.DiskOverlay}" />
-					<CheckBox Content="{l:Translate protect}" IsChecked="{Binding Config.WriteProtect}" />
 					<CheckBox Content="{l:Translate midi}" IsChecked="{Binding Config.Midi}" />
-					<TextBlock IsVisible="{Binding !IsProfile}" Text="{l:Translate restart}" TextWrapping="Wrap" />
-					<TextBlock IsVisible="{Binding IsProfile}" Text="{l:Translate isolated}" TextWrapping="Wrap" />
 					<CheckBox Content="{l:Translate statusBar}" IsChecked="{Binding Config.ShowStatusBar}" />
-					<TextBlock Text="{l:Translate firmware}" TextWrapping="Wrap" />
-					<SelectableTextBlock Text="{Binding FirmwarePath}" TextWrapping="Wrap" />
-					<TextBlock Text="{Binding BiosStatus}" TextWrapping="Wrap" />
-					<TextBlock Text="{Binding FontStatus}" TextWrapping="Wrap" />
+
+					<CheckBox Margin="0,8,0,0" Content="{l:Translate protect}" IsChecked="{Binding Config.WriteProtect}" />
+					<CheckBox Content="{l:Translate overlay}" IsChecked="{Binding Config.DiskOverlay}" />
+					<TextBlock Margin="22,0,0,0" Text="{l:Translate restart}" TextWrapping="Wrap" />
 				</StackPanel>
 			</ScrollViewer>
 		</TabItem>
-		<TabItem Header="{l:Translate disks}" IsVisible="{Binding IsProfile}">
+		<TabItem Header="{l:Translate disks}">
 			<ScrollViewer>
 				<StackPanel Spacing="6" Margin="6">
-					<TextBlock Text="{l:Translate isolated}" TextWrapping="Wrap" />
+					<TextBlock Text="{l:Translate startupDrives}" TextWrapping="Wrap" />
+					<Button Content="{l:Translate importDrives}" Click="ImportDrives" IsVisible="{Binding CanImportDrives}" />
 					<TextBlock Text="HDD" FontWeight="SemiBold" />
 					<Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-						<TextBox IsReadOnly="True" Text="{Binding Drives.HardDisk, Mode=OneWay}" />
+						<TextBox IsReadOnly="True" Text="{Binding Config.Drives.HardDisk, Mode=OneWay}" />
 						<Button Grid.Column="1" Content="{l:Translate browse}" Tag="3" Click="BrowseDisk" />
 						<Button Grid.Column="2" Content="{l:Translate eject}" Tag="3" Click="ClearDisk" />
 					</Grid>
 					<TextBlock Text="FDD1" FontWeight="SemiBold" />
 					<Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-						<TextBox IsReadOnly="True" Text="{Binding Drives.Floppy1, Mode=OneWay}" />
+						<TextBox IsReadOnly="True" Text="{Binding Config.Drives.Floppy1, Mode=OneWay}" />
 						<Button Grid.Column="1" Content="{l:Translate browse}" Tag="0" Click="BrowseDisk" />
 						<Button Grid.Column="2" Content="{l:Translate eject}" Tag="0" Click="ClearDisk" />
 					</Grid>
-					<CheckBox Content="{l:Translate readOnly}" IsChecked="{Binding Drives.Protect1}" />
+					<CheckBox Content="{l:Translate readOnly}" IsChecked="{Binding Config.Drives.Protect1}" />
 					<TextBlock Text="FDD2" FontWeight="SemiBold" />
 					<Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-						<TextBox IsReadOnly="True" Text="{Binding Drives.Floppy2, Mode=OneWay}" />
+						<TextBox IsReadOnly="True" Text="{Binding Config.Drives.Floppy2, Mode=OneWay}" />
 						<Button Grid.Column="1" Content="{l:Translate browse}" Tag="1" Click="BrowseDisk" />
 						<Button Grid.Column="2" Content="{l:Translate eject}" Tag="1" Click="ClearDisk" />
 					</Grid>
-					<CheckBox Content="{l:Translate readOnly}" IsChecked="{Binding Drives.Protect2}" />
+					<CheckBox Content="{l:Translate readOnly}" IsChecked="{Binding Config.Drives.Protect2}" />
 					<TextBlock Text="CD-ROM" FontWeight="SemiBold" />
 					<Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-						<TextBox IsReadOnly="True" Text="{Binding Drives.Cd, Mode=OneWay}" />
+						<TextBox IsReadOnly="True" Text="{Binding Config.Drives.Cd, Mode=OneWay}" />
 						<Button Grid.Column="1" Content="{l:Translate browse}" Tag="2" Click="BrowseDisk" />
 						<Button Grid.Column="2" Content="{l:Translate eject}" Tag="2" Click="ClearDisk" />
 					</Grid>

@@ -52,15 +52,11 @@ bool Pc98Machine::Load(const Pc98Startup& media)
 	if(!_devices || _active || (activeMachine && activeMachine->_emu != _emu)) {
 		return false;
 	}
-	_config = media.ProfileId.empty() ? _emu->GetSettings()->GetPc98Config() : media.Settings;
-	if(!media.ProfileId.empty()) {
-		// Named machines never write through to a shared base image.
-		_config.DiskOverlay = 1;
-	}
-	if(!_disks.Configure(media, _config.DiskOverlay != 0)) {
+	auto settings = _emu->GetSettings();
+	_config = settings->GetPc98Config();
+	if(!_disks.Configure(media, _config.DiskOverlay != 0, settings->GetPc98StorageId())) {
 		return false;
 	}
-	SetProfileCapture(_config.Keyboard != 0, _config.Mouse != 0);
 	return Activate();
 }
 
@@ -73,7 +69,6 @@ bool Pc98Machine::RestartFrom(const Pc98Machine& previous)
 	_config = previous.GetInputConfig();
 	_config.DiskOverlay = previous._config.DiskOverlay;
 	_disks.CopyDrives(previous._disks);
-	SetProfileCapture(_config.Keyboard != 0, _config.Mouse != 0);
 	return Activate();
 }
 
@@ -181,20 +176,7 @@ bool Pc98Machine::ChangeDisk(int drive, const string& path, bool writeProtect)
 
 Pc98Config Pc98Machine::GetInputConfig() const
 {
-	if(!_disks.HasProfile()) {
-		return _emu->GetSettings()->GetPc98Config();
-	}
-	// The shortcut thread also polls keyboard capture while the CPU is running.
-	Pc98Config input = _config;
-	uint8_t capture = _profileCapture.load();
-	input.Keyboard = capture & 1;
-	input.Mouse = (capture >> 1) & 1;
-	return input;
-}
-
-void Pc98Machine::SetProfileCapture(bool keyboard, bool mouse)
-{
-	_profileCapture = (keyboard ? 1 : 0) | (mouse ? 2 : 0);
+	return _emu->GetSettings()->GetPc98Config();
 }
 
 void Pc98Machine::SetKey(uint8_t scanCode, bool pressed)

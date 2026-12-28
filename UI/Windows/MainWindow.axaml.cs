@@ -313,7 +313,7 @@ namespace Mesen.Windows
 						cmdLine.LoadFiles();
 						cmdLine.OnAfterInit(this);
 						if(App.IsPc98Mode && cmdLine.FilesToLoad.Count == 0) {
-							await _model.MainMenu.StartPc98(this, new Pc98Drives());
+							await _model.MainMenu.StartPc98(this);
 						}
 						SingleInstance.Instance.SetArgumentHandler(OnArgumentsReceived);
 

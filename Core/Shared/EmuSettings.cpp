@@ -38,7 +38,7 @@ void EmuSettings::CopySettings(EmuSettings& src)
 	SetWsConfig(src._ws);
 	SetGenesisConfig(src._genesis);
 	SetN64Config(*src.GetN64Config());
-	SetPc98Config(src._pc98);
+	SetPc98Config(src.GetPc98Config(), src.GetPc98StorageId());
 
 	_shader = src._shader;
 }
@@ -162,13 +162,15 @@ void EmuSettings::Serialize(Serializer& s)
 			SV(_gba.Controller.Type);
 			break;
 
-		case ConsoleType::Pc98:
+		case ConsoleType::Pc98: {
+			auto lock = _pc98Lock.AcquireSafe();
 			SV(_pc98.Model);
 			SV(_pc98.Multiplier);
 			SV(_pc98.Memory);
 			SV(_pc98.SoundBoard);
 			SV(_pc98.BaseClock20);
 			break;
+		}
 
 		case ConsoleType::Ws:
 			SV(_ws.Model);
@@ -378,6 +380,25 @@ void EmuSettings::SetN64Config(const N64Config& config)
 shared_ptr<const N64Config> EmuSettings::GetN64Config() const
 {
 	return std::atomic_load(&_n64);
+}
+
+void EmuSettings::SetPc98Config(const Pc98Config& config, const string& storageId)
+{
+	auto lock = _pc98Lock.AcquireSafe();
+	_pc98 = config;
+	_pc98StorageId = storageId.size() == 32 && storageId.find_first_not_of("0123456789abcdef") == string::npos ? storageId : "";
+}
+
+Pc98Config EmuSettings::GetPc98Config()
+{
+	auto lock = _pc98Lock.AcquireSafe();
+	return _pc98;
+}
+
+string EmuSettings::GetPc98StorageId()
+{
+	auto lock = _pc98Lock.AcquireSafe();
+	return _pc98StorageId;
 }
 
 void EmuSettings::SetGameConfig(GameConfig& config)

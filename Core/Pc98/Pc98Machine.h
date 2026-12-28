@@ -26,7 +26,6 @@ private:
 	bool _active = false;
 	std::atomic<bool> _snapshotEnabled { false };
 	std::atomic<uint32_t> _driveActivity { 0 };
-	std::atomic<uint8_t> _profileCapture { 0 };
 	std::atomic<uint32_t> _clockRate { 0 };
 	// Unlike the emulated clock, this counter never jumps when a state is loaded.
 	std::atomic<uint64_t> _executedClocks { 0 };
@@ -51,7 +50,6 @@ public:
 	bool IsActive() const { return _active; }
 	const Pc98Config& GetBootConfig() const { return _config; }
 	Pc98Config GetInputConfig() const;
-	void SetProfileCapture(bool keyboard, bool mouse);
 	uint32_t TakeDriveActivity() { return _driveActivity.exchange(0); }
 	uint32_t GetMountedDrives() const { return _disks.GetMountedDrives(); }
 	void Reset();

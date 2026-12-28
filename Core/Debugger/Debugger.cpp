@@ -624,7 +624,7 @@ void Debugger::ProcessEvent(EventType type, std::optional<CpuType> cpuTypeOpt)
 		default: break;
 
 		case EventType::EndFrame:
-			if(evtCpuType == CpuType::I386 && GetDebugger<CpuType::I386, Pc98Debugger>()->EndFrame()) {
+			if(evtCpuType == CpuType::I386 && static_cast<Pc98Debugger*>(GetCpuDebugger(evtCpuType))->EndFrame()) {
 				// A halted CPU may not reach another instruction hook to service a break request.
 				ProcessHaltedCpu<CpuType::I386>();
 			}

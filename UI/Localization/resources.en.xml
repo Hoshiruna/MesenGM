@@ -35,22 +35,17 @@
 			<Control ID="unavailable">Cannot decode this address in the current code segment.</Control>
 		</Form>
 		<Form ID="Pc98ConfigView">
-			<Control ID="defaults">PC-98 defaults…</Control>
 			<Control ID="disks">Drives</Control>
 			<Control ID="browse">Browse…</Control>
-			<Control ID="profiles">PC-98 machines…</Control>
-			<Control ID="isolated">Each machine saves disk changes separately. The original images stay unchanged. Choose Save and start to apply these settings.</Control>
-			<Control ID="start">Start PC-98 without disks</Control>
+			<Control ID="startupDrives">PC-98 starts with these disks unless you open an image directly.</Control>
+			<Control ID="importDrives">Use currently mounted disks</Control>
+			<Control ID="start">Start PC-98</Control>
 			<Control ID="connect">Mount hard disk and restart…</Control>
 			<Control ID="replaceDisk">Replace current hard disk and restart…</Control>
 			<Control ID="disconnect">Disconnect hard disk and restart…</Control>
 			<Control ID="statusBar">Show status bar</Control>
-			<Control ID="hardware">Hardware settings…</Control>
+			<Control ID="hardware">PC-98 settings…</Control>
 			<Control ID="statusTip">○ Empty    ● Mounted    ◆ Disk activity    + Extended RAM    MHz follows emulation speed and is measured at unlimited speed</Control>
-			<Control ID="biosFound">Found bios.rom.</Control>
-			<Control ID="biosFallback">Using BIOS emulation. An optional bios.rom needs at least 96 KiB.</Control>
-			<Control ID="fontFound">Found a character ROM or font bitmap.</Control>
-			<Control ID="fontMissing">No font.rom or font.bmp found. Some Japanese characters may be missing.</Control>
 			<Control ID="system">System</Control>
 			<Control ID="input">Input</Control>
 			<Control ID="model">Machine</Control>
@@ -66,8 +61,7 @@
 			<Control ID="empty">Empty</Control>
 			<Control ID="unavailable">Unavailable</Control>
 			<Control ID="overlay">Keep disk changes in the save folder (supports save states)</Control>
-			<Control ID="restart">Reopen the image after changing hardware or storage settings. With separate storage off, hard disks and writable floppies write directly to the image and disable save states. Existing separate changes stay in the save folder.</Control>
-			<Control ID="firmware">Place your BIOS and Japanese font files in this folder.</Control>
+			<Control ID="restart">Restart PC-98 after changing hardware or storage settings. With separate storage off, hard disks and writable floppies write directly to the image and disable save states. Existing separate changes stay in the save folder.</Control>
 			<Control ID="keyboard">Capture keyboard during emulation</Control>
 			<Control ID="keys">Pause to use keyboard shortcuts. F12 sends STOP, End sends HELP, Alt sends GRPH and Scroll Lock sends KANA.</Control>
 			<Control ID="mouse">Middle-click to toggle mouse capture</Control>
@@ -75,16 +69,6 @@
 			<Control ID="joystick">Joystick</Control>
 			<Control ID="insert">Insert</Control>
 			<Control ID="eject">Eject</Control>
-		</Form>
-		<Form ID="Pc98ProfilesWindow">
-			<Control ID="title">PC-98 machines</Control>
-			<Control ID="add">New</Control>
-			<Control ID="remove">Remove</Control>
-			<Control ID="name">Name</Control>
-			<Control ID="import">Use current machine</Control>
-			<Control ID="saveStart">Save and start</Control>
-			<Control ID="save">Save</Control>
-			<Control ID="cancel">Cancel</Control>
 		</Form>
 		<Form ID="MainMenuView">
 			<Control ID="mnuFile">_File</Control>
@@ -1953,10 +1937,7 @@
 		<Message ID="GenesisPaletteViewerFrame">Frame {0} · CRAM</Message>
 		<Message ID="StartupModeMismatch">Current mode: {0}. Restart MesenGM to choose the other mode.</Message>
 		<Message ID="Pc98FirmwareMissing">No PC-98 firmware files were found in this folder:&#xA;{0}&#xA;&#xA;MesenGM will emulate the BIOS. Some Japanese characters may not appear. Place your Japanese font file (font.rom or font.bmp) in this folder. You can also add your own bios.rom.</Message>
-		<Message ID="Pc98Import">Replace these settings and drives with the current PC-98 configuration? Saved disk changes stay with their original machine.</Message>
-		<Message ID="Pc98Remove">Remove “{0}” from the list? Its disk changes and save states will remain on disk but will no longer be linked to a machine.</Message>
-		<Message ID="Pc98Name">Give each PC-98 a unique, nonempty name.</Message>
-		<Message ID="Pc98Restart">Start a new PC-98 session? Unsaved work in the current session will be lost.</Message>
+		<Message ID="Pc98Restart">Restart the current PC-98? Any unsaved work will be lost.</Message>
 		<Message ID="Pc98StartFailed">Could not start the PC-98. Check the disk images and the hardware settings.</Message>
 		<Message ID="Pc98DiskFormat">{0} accepts these image formats: {1}.</Message>
 		<Message ID="Pc98DiskFailed">Could not change the disk in {0}. Check the image and its write protection.</Message>

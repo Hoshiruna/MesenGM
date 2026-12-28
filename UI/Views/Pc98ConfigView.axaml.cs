@@ -11,28 +11,25 @@ public class Pc98ConfigView : UserControl
 {
 	private async void BrowseDisk(object? sender, RoutedEventArgs e)
 	{
-		if(sender is Button { Tag: string tag } && int.TryParse(tag, out int slot) && DataContext is Pc98ConfigViewModel { Drives: { } drives }) {
+		if(sender is Button { Tag: string tag } && int.TryParse(tag, out int slot) && DataContext is Pc98ConfigViewModel model) {
 			string? path = await FileDialogHelper.OpenGameFile(this.GetWindow(), Pc98Drives.GetFormats(slot));
 			if(path != null) {
-				SetDisk(drives, slot, path);
+				model.Config.Drives.SetDisk(slot, path);
 			}
 		}
 	}
 
 	private void ClearDisk(object? sender, RoutedEventArgs e)
 	{
-		if(sender is Button { Tag: string tag } && int.TryParse(tag, out int slot) && DataContext is Pc98ConfigViewModel { Drives: { } drives }) {
-			SetDisk(drives, slot, "");
+		if(sender is Button { Tag: string tag } && int.TryParse(tag, out int slot) && DataContext is Pc98ConfigViewModel model) {
+			model.Config.Drives.SetDisk(slot, "");
 		}
 	}
 
-	private static void SetDisk(Pc98Drives drives, int slot, string path)
+	private void ImportDrives(object? sender, RoutedEventArgs e)
 	{
-		switch(slot) {
-			case 0: drives.Floppy1 = path; break;
-			case 1: drives.Floppy2 = path; break;
-			case 2: drives.Cd = path; break;
-			case 3: drives.HardDisk = path; break;
+		if(DataContext is Pc98ConfigViewModel model && model.CanImportDrives) {
+			model.Config.Drives = Pc98Drives.FromMachine();
 		}
 	}
 

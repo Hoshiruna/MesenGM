@@ -53,22 +53,17 @@
 			<Control ID="colValue">值</Control>
 		</Form>
 		<Form ID="Pc98ConfigView">
-			<Control ID="defaults">PC-98 默认设置…</Control>
 			<Control ID="disks">驱动器</Control>
 			<Control ID="browse">浏览…</Control>
-			<Control ID="profiles">PC-98 机器管理…</Control>
-			<Control ID="isolated">每台机器单独保存磁盘改动，原镜像保持不变。点击“保存并启动”应用这套配置。</Control>
-			<Control ID="start">启动 PC-98（无盘）</Control>
+			<Control ID="startupDrives">启动 PC-98 时自动挂载以下磁盘。直接打开镜像时只使用该镜像。</Control>
+			<Control ID="importDrives">使用当前挂载的磁盘</Control>
+			<Control ID="start">启动 PC-98</Control>
 			<Control ID="connect">挂载硬盘并重启…</Control>
 			<Control ID="replaceDisk">替换当前硬盘并重启…</Control>
 			<Control ID="disconnect">卸载硬盘并重启…</Control>
 			<Control ID="statusBar">显示状态栏</Control>
-			<Control ID="hardware">硬件设置…</Control>
+			<Control ID="hardware">PC-98 设置…</Control>
 			<Control ID="statusTip">○ 空盘    ● 已挂载    ◆ 正在读写    + 扩展内存    MHz 随模拟速度变化，无限速时显示实测值</Control>
-			<Control ID="biosFound">已找到 bios.rom。</Control>
-			<Control ID="biosFallback">将使用模拟 BIOS。可选的 bios.rom 至少需要 96 KiB。</Control>
-			<Control ID="fontFound">已找到字库 ROM 或字库位图。</Control>
-			<Control ID="fontMissing">未找到 font.rom 或 font.bmp，部分日文字符可能无法显示。</Control>
 			<Control ID="system">系统</Control>
 			<Control ID="input">输入</Control>
 			<Control ID="model">机型</Control>
@@ -84,8 +79,7 @@
 			<Control ID="empty">空盘</Control>
 			<Control ID="unavailable">不可用</Control>
 			<Control ID="overlay">将磁盘改动单独保存在存档目录中（支持即时存档）</Control>
-			<Control ID="restart">更改硬件或磁盘保存方式后请重新打开镜像。关闭独立保存后，硬盘和可写软盘会直接修改原镜像，已有的独立改动不会合并，即时存档也会停用。</Control>
-			<Control ID="firmware">请将自己的 BIOS 和日文字库放到此目录。</Control>
+			<Control ID="restart">更改硬件或磁盘保存方式后，请重新启动 PC-98。关闭独立保存后，硬盘和可写软盘会直接修改原镜像，已有的独立改动不会合并，即时存档也会停用。</Control>
 			<Control ID="keyboard">运行时捕获键盘</Control>
 			<Control ID="keys">暂停后可使用模拟器快捷键。F12 对应 STOP，End 对应 HELP，Alt 对应 GRPH，Scroll Lock 对应 KANA。</Control>
 			<Control ID="mouse">按鼠标中键捕获或释放鼠标</Control>
@@ -93,16 +87,6 @@
 			<Control ID="joystick">手柄</Control>
 			<Control ID="insert">插入镜像…</Control>
 			<Control ID="eject">弹出</Control>
-		</Form>
-		<Form ID="Pc98ProfilesWindow">
-			<Control ID="title">PC-98 机器管理</Control>
-			<Control ID="add">新建</Control>
-			<Control ID="remove">移除</Control>
-			<Control ID="name">名称</Control>
-			<Control ID="import">导入当前机器</Control>
-			<Control ID="saveStart">保存并启动</Control>
-			<Control ID="save">保存</Control>
-			<Control ID="cancel">取消</Control>
 		</Form>
 		<Form ID="MainMenuView">
 			<Control ID="mnuFile">文件(_F)</Control>
@@ -407,10 +391,7 @@
 		<Message ID="GenesisPaletteViewerFrame">第 {0} 帧 · CRAM</Message>
 		<Message ID="StartupModeMismatch">当前处于{0}。请重新启动 MesenGM 并选择另一种模式。</Message>
 		<Message ID="Pc98FirmwareMissing">未在以下目录中检测到 PC-98 固件文件：&#xA;{0}&#xA;&#xA;将使用模拟 BIOS，部分日文字符可能无法显示。请将日文字库（font.rom 或 font.bmp）放入该目录，也可放入自己的 bios.rom。</Message>
-		<Message ID="Pc98Import">要用当前 PC-98 的设置和挂载盘替换所选配置吗？磁盘写入数据仍归原机器所有。</Message>
-		<Message ID="Pc98Remove">要移除“{0}”吗？该机器的磁盘改动和即时存档会保留在磁盘上，但将失去与机器的关联。</Message>
-		<Message ID="Pc98Name">每台 PC-98 都需要一个不重复的名称，名称不能为空。</Message>
-		<Message ID="Pc98Restart">要结束当前运行并启动 PC-98 吗？未保存的进度会丢失。</Message>
+		<Message ID="Pc98Restart">要重启当前这台 PC-98 吗？未保存的进度会丢失。</Message>
 		<Message ID="Pc98StartFailed">无法启动 PC-98，请检查磁盘镜像和硬件设置。</Message>
 		<Message ID="Pc98DiskFormat">请为 {0} 选择以下格式的镜像：{1}。</Message>
 		<Message ID="Pc98DiskFailed">无法更换 {0} 中的磁盘，请检查镜像和写保护设置。</Message>

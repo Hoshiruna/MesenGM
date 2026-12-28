@@ -6,7 +6,7 @@
 #include "Utilities/Serializer.h"
 #include <filesystem>
 
-bool Pc98DiskController::Configure(const Pc98Startup& media, bool useOverlay)
+bool Pc98DiskController::Configure(const Pc98Startup& media, bool useOverlay, const string& storageId)
 {
 	if(!IsValidImage(3, media.HardDisk) || !IsValidImage(2, media.Cd)) {
 		return false;
@@ -22,17 +22,17 @@ bool Pc98DiskController::Configure(const Pc98Startup& media, bool useOverlay)
 	}
 	_drives[2] = { media.Cd, true };
 	_useOverlay = useOverlay;
-	_profileId = media.ProfileId;
+	_storageId = storageId;
 	_hardDisk = !media.HardDisk.empty();
 	_bootPath = _hardDisk ? media.HardDisk : media.Floppies[0];
-	_history.Open(_bootPath, _hardDisk, media.WriteProtect[0], _profileId);
+	_history.Open(_bootPath, _hardDisk, media.WriteProtect[0], _storageId);
 	return true;
 }
 
 void Pc98DiskController::CopyDrives(const Pc98DiskController& other, bool copyHistory)
 {
 	_bootPath = other._bootPath;
-	_profileId = other._profileId;
+	_storageId = other._storageId;
 	_hardDisk = other._hardDisk;
 	_hardDiskReadOnly = other._hardDiskReadOnly;
 	_hardDiskReady = other._hardDiskReady;
@@ -49,8 +49,8 @@ bool Pc98DiskController::OpenImages(bool loadPersistent)
 	if(!_useOverlay) {
 		return true;
 	}
-	return _images[0].Open(_drives[0].Path, _profileId, loadPersistent) && _images[1].Open(_drives[1].Path, _profileId, loadPersistent) &&
-		(!_hardDisk || _images[2].Open(_bootPath, _profileId, loadPersistent, true));
+	return _images[0].Open(_drives[0].Path, _storageId, loadPersistent) && _images[1].Open(_drives[1].Path, _storageId, loadPersistent) &&
+		(!_hardDisk || _images[2].Open(_bootPath, _storageId, loadPersistent, true));
 }
 
 bool Pc98DiskController::Flush()
@@ -162,7 +162,7 @@ bool Pc98DiskController::ChangeDisk(int index, const string& path, bool writePro
 		if(!path.empty() && path == _drives[1 - index].Path && (!writeProtect || !_drives[1 - index].WriteProtect)) {
 			return false;
 		}
-		if(!Pc98FlushFloppy() || !_images[index].Flush() || (_useOverlay && !pending.Open(path, _profileId))) {
+		if(!Pc98FlushFloppy() || !_images[index].Flush() || (_useOverlay && !pending.Open(path, _storageId))) {
 			return false;
 		}
 		std::swap(_images[index], pending);
@@ -206,7 +206,7 @@ bool Pc98DiskController::CanSnapshot() const
 
 bool Pc98DiskController::CanLoadLegacy() const
 {
-	return !HasProfile() && !_hardDisk && _drives[2].Path.empty() &&
+	return _storageId.empty() && !_hardDisk && _drives[2].Path.empty() &&
 		(_drives[0].Path.empty() || _drives[0].WriteProtect) && (_drives[1].Path.empty() || _drives[1].WriteProtect) &&
 		!_images[0].HasChanges() && !_images[1].HasChanges();
 }
@@ -224,8 +224,8 @@ bool Pc98DiskController::FlushRemoved(const Pc98DiskController& next)
 string Pc98DiskController::MediaIdentity(const string& config, bool legacy) const
 {
 	string id = config;
-	if(HasProfile()) {
-		id += "/profile/" + _profileId;
+	if(!_storageId.empty()) {
+		id += "/profile/" + _storageId;
 	}
 	auto append = [&](const string& path, const Pc98DiskOverlay* image = nullptr) {
 		id += "\n" + path;

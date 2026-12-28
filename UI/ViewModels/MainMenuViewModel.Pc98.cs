@@ -17,18 +17,6 @@ namespace Mesen.ViewModels
 	{
 		private static string Pc98Text(string key) => ResourceHelper.GetViewLabel("Pc98ConfigView", key);
 
-		private List<object> GetPc98FileActions(MainWindow wnd)
-		{
-			return [
-				new MainMenuAction {
-					ActionType = ActionType.Custom,
-					CustomText = Pc98Text("start"),
-					OnClick = async () => await StartPc98(wnd, new Pc98Drives())
-				},
-				Pc98ProfilesAction(wnd)
-			];
-		}
-
 		private List<object> GetPc98DriveMenus(MainWindow wnd)
 		{
 			return [
@@ -45,7 +33,7 @@ namespace Mesen.ViewModels
 			return [
 				new MainMenuAction {
 					ActionType = ActionType.Custom,
-					DynamicText = () => Pc98Text(MainWindow.ActivePc98Profile == null ? "hardware" : "defaults"),
+					CustomText = Pc98Text("hardware"),
 					OnClick = () => OpenConfig(wnd, ConfigWindowTab.Pc98)
 				},
 				Pc98Toggle("keyboard", c => c.Keyboard, c => c.Keyboard = !c.Keyboard),
@@ -71,37 +59,22 @@ namespace Mesen.ViewModels
 				OnClick = () => {
 					Pc98Config config = MainWindow.Pc98Settings;
 					toggle(config);
-					if(MainWindow.ActivePc98Profile == null) {
-						config.ApplyConfig();
-					} else {
-						EmuApi.Pc98SetProfileCapture(config.Keyboard, config.Mouse);
-					}
+					config.ApplyConfig();
+					ConfigManager.Config.Save();
 				}
 			};
 		}
 
-		private MainMenuAction Pc98ProfilesAction(MainWindow wnd)
-		{
-			return new MainMenuAction {
-				ActionType = ActionType.Custom, CustomText = Pc98Text("profiles"),
-				OnClick = async () => {
-					var window = new Pc98ProfilesWindow();
-					Pc98Profile? profile = await window.ShowCenteredDialog<Pc98Profile?>(wnd);
-					if(profile != null) {
-						await StartPc98(wnd, profile.Drives, profile);
-					}
-				}
-			};
-		}
-
-		internal async Task StartPc98(MainWindow wnd, Pc98Drives drives, Pc98Profile? profile = null)
+		internal async Task<bool> StartPc98(MainWindow wnd, Pc98Drives? drives = null)
 		{
 			if(IsGameRunning && await MesenMsgBox.Show(wnd, "Pc98Restart", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) {
-				return;
+				return false;
 			}
-			if(!await LoadRomHelper.StartPc98(drives, profile)) {
+			if(!await LoadRomHelper.StartPc98(drives ?? MainWindow.Pc98Settings.Drives)) {
 				await MesenMsgBox.Show(wnd, "Pc98StartFailed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+				return false;
 			}
+			return true;
 		}
 
 		private List<object> Pc98Drive(MainWindow wnd, int drive, string label, string[]? formats = null)
@@ -164,10 +137,22 @@ namespace Mesen.ViewModels
 						return;
 					}
 					drives.HardDisk = path;
-					await StartPc98(wnd, drives, MainWindow.ActivePc98Profile);
+					if(!await StartPc98(wnd, drives)) {
+						return;
+					}
 				} else if(!EmuApi.Pc98ChangeDisk(drive, path, MainWindow.Pc98Settings.WriteProtect)) {
 					await MesenMsgBox.Show(wnd, "Pc98DiskFailed", MessageBoxButtons.OK, MessageBoxIcon.Error, label);
+					return;
 				}
+
+				Pc98Config config = MainWindow.Pc98Settings;
+				config.Drives.SetDisk(drive, path);
+				if(!eject && drive == 0) {
+					config.Drives.Protect1 = config.WriteProtect;
+				} else if(!eject && drive == 1) {
+					config.Drives.Protect2 = config.WriteProtect;
+				}
+				ConfigManager.Config.Save();
 			}
 
 			async void RequestDiskChange(bool eject)

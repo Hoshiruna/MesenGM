@@ -30,6 +30,16 @@ public partial class Pc98Drives : ObservableObject
 	public static bool IsBootImage(string path) =>
 		BootFormats.Contains(Path.GetExtension(path).TrimStart('.'), StringComparer.OrdinalIgnoreCase);
 
+	public void SetDisk(int slot, string path)
+	{
+		switch(slot) {
+			case 0: Floppy1 = path; break;
+			case 1: Floppy2 = path; break;
+			case 2: Cd = path; break;
+			case 3: HardDisk = path; break;
+		}
+	}
+
 	public static Pc98Drives FromMachine()
 	{
 		var first = EmuApi.GetPc98Drive(0);

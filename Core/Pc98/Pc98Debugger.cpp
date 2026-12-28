@@ -3,6 +3,7 @@
 #include "Pc98/Pc98Console.h"
 #include "Debugger/BreakpointManager.h"
 #include "Debugger/CallstackManager.h"
+#include "Debugger/DebugBreakHelper.h"
 #include "Debugger/Debugger.h"
 #include "Debugger/ExpressionEvaluator.h"
 #include "Shared/Emulator.h"
@@ -94,6 +95,12 @@ void Pc98Debugger::Reset()
 void Pc98Debugger::Run()
 {
 	_step = std::make_unique<StepRequest>();
+}
+
+void Pc98Debugger::SetEnabled(bool enabled)
+{
+	DebugBreakHelper helper(_debugger);
+	_enabled = enabled;
 }
 
 int64_t Pc98Debugger::GetRowId(uint32_t offset)

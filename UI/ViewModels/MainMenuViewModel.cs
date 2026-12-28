@@ -102,7 +102,11 @@ namespace Mesen.ViewModels
 				}
 			};
 			if(MainWindow.IsPc98Mode) {
-				items.AddRange(GetPc98FileActions(wnd));
+				items.Add(new MainMenuAction {
+					ActionType = ActionType.Custom,
+					CustomText = Pc98Text("start"),
+					OnClick = async () => await StartPc98(wnd)
+				});
 			}
 
 			items.AddRange(new List<object> {

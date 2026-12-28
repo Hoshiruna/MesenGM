@@ -116,7 +116,7 @@ namespace Mesen.Utilities
 			});
 		}
 
-		public static async Task<bool> StartPc98(Pc98Drives drives, Pc98Profile? profile)
+		public static async Task<bool> StartPc98(Pc98Drives drives)
 		{
 			if(!App.IsPc98Mode) {
 				return false;
@@ -125,12 +125,8 @@ namespace Mesen.Utilities
 			var recentGames = MainWindowViewModel.Instance.RecentGames;
 			bool visible = recentGames.Visible;
 			recentGames.Visible = false;
-			string id = profile?.Id.ToString("N") ?? "";
-			InteropPc98Config config = (profile?.Settings ?? ConfigManager.Config.Pc98).ToInterop();
-			bool loaded = await Task.Run(() => EmuApi.Pc98Start(id, config, drives.HardDisk, drives.Floppy1, drives.Floppy2, drives.Cd, drives.WriteProtect));
-			if(loaded) {
-				MainWindowViewModel.Instance.SetActivePc98Profile(profile);
-			} else {
+			bool loaded = await Task.Run(() => EmuApi.Pc98Start(drives.HardDisk, drives.Floppy1, drives.Floppy2, drives.Cd, drives.WriteProtect));
+			if(!loaded) {
 				recentGames.Visible = visible;
 			}
 			return loaded;

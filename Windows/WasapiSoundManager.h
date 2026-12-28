@@ -8,6 +8,7 @@
 #include <deque>
 #include <future>
 #include <mutex>
+#include <thread>
 #include <wrl/client.h>
 
 class Emulator;
@@ -44,8 +45,16 @@ class WasapiSoundManager final : public BaseSoundManager
 	};
 
 	Emulator* _emu;
-	HANDLE _mtaStopEvent = nullptr;
-	bool _needReset = false;
+	std::thread _worker;
+	std::mutex _mutex;
+	std::condition_variable _wake;
+	Command _command = Command::None;
+	std::array<AudioBuffer, 4> _buffers;
+	size_t _readIndex = 0;
+	size_t _queued = 0;
+	string _requestedDevice;
+	std::deque<std::promise<string>> _deviceRequests;
+	AudioStatistics _statistics;
 
 	// Only the audio thread accesses the clients and playback state.
 	string _audioDeviceId;
@@ -70,8 +79,6 @@ class WasapiSoundManager final : public BaseSoundManager
 	void WriteBuffer(const AudioBuffer& buffer, const string& deviceName);
 	void UpdateLatency(bool fastForward);
 	void LogError(const char* msg, HRESULT hr);
-	void StartMtaThread();
-	void StopMtaThread();
 
 public:
 	WasapiSoundManager(Emulator* emu);

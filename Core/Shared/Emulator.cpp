@@ -438,7 +438,8 @@ bool Emulator::LoadRom(VirtualFile romFile, VirtualFile patchFile, bool stopRom,
 bool Emulator::StartPc98(const Pc98Startup& media)
 {
 	// Use a stable save-slot name even when all four drives are empty.
-	const string name = media.ProfileId.empty() ? "PC-98" : "PC-98-" + media.ProfileId;
+	const string storageId = _settings->GetPc98StorageId();
+	const string name = storageId.empty() ? "PC-98" : "PC-98-" + storageId;
 	return Load(VirtualFile(name + ".pc98"), VirtualFile(), true, false, ConsoleType::Pc98, &media);
 }
 

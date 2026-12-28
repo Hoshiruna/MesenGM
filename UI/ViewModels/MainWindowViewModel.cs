@@ -27,8 +27,7 @@ namespace Mesen.ViewModels
 		public bool IsPc98Mode => App.IsPc98Mode;
 		public bool IsPc98 => RomInfo.Format == RomFormat.Pc98;
 		public bool IsPc98Session => IsPc98 && RomInfo.RomPath.EndsWith(".pc98", StringComparison.OrdinalIgnoreCase);
-		public Pc98Profile? ActivePc98Profile { get; private set; }
-		public Pc98Config Pc98Settings => ActivePc98Profile?.Settings ?? ConfigManager.Config.Pc98;
+		public Pc98Config Pc98Settings => ConfigManager.Config.Pc98;
 		[ObservableProperty] public partial double Pc98StatusHeight { get; private set; }
 		[ObservableProperty] public partial string Pc98Status { get; private set; } = "";
 		public string Pc98StatusTip => ResourceHelper.GetViewLabel("Pc98ConfigView", "statusTip");
@@ -105,9 +104,6 @@ namespace Mesen.ViewModels
 		partial void OnRomInfoChanged(RomInfo value)
 		{
 			_pc98ClockTimer.Reset();
-			if(!IsPc98Session || RomInfo.RomPath != ActivePc98Profile?.SessionFileName) {
-				ActivePc98Profile = null;
-			}
 			bool showAudioPlayer = RomInfo.Format == RomFormat.Nsf || RomInfo.Format == RomFormat.Spc || RomInfo.Format == RomFormat.Gbs || RomInfo.Format == RomFormat.PceHes;
 			AudioPlayer?.Dispose();
 			if(AudioPlayer == null && showAudioPlayer) {
@@ -127,12 +123,6 @@ namespace Mesen.ViewModels
 
 			string file = FolderHelper.GetRecentGamePath(RomInfo);
 			return RecentGameInfo.MatchesMode(file) ? file : null;
-		}
-
-		public void SetActivePc98Profile(Pc98Profile? profile)
-		{
-			ActivePc98Profile = profile;
-			UpdateWindowTitle();
 		}
 
 		private readonly Stopwatch _pc98ClockTimer = new();
@@ -193,7 +183,7 @@ namespace Mesen.ViewModels
 		private void UpdateWindowTitle()
 		{
 			string title = "MesenGM";
-			string romName = ActivePc98Profile == null ? RomInfo.GetRomName() : $"PC-98 · {ActivePc98Profile.Name}";
+			string romName = IsPc98Session ? "PC-98" : RomInfo.GetRomName();
 			if(IsPc98Mode && string.IsNullOrWhiteSpace(romName)) {
 				title += " - PC-98";
 			} else if(!string.IsNullOrWhiteSpace(romName)) {

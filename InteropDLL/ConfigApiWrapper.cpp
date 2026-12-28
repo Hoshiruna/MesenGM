@@ -72,9 +72,9 @@ extern "C"
 
 	static_assert(sizeof(Pc98Config) == 56, "Keep InteropPc98Config in sync");
 
-	DllExport void __stdcall SetPc98Config(Pc98Config config)
+	DllExport void __stdcall SetPc98Config(Pc98Config config, const char* storageId)
 	{
-		_emu->GetSettings()->SetPc98Config(config);
+		_emu->GetSettings()->SetPc98Config(config, storageId);
 	}
 
 	DllExport void __stdcall SetWsConfig(WsConfig config)
