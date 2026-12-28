@@ -844,6 +844,7 @@ struct N64Config
 	bool Bilinear = true;
 	bool Divot = true;
 	bool DitherFilter = true;
+	bool FrameInterpolation = false;
 };
 
 enum class GenesisModel

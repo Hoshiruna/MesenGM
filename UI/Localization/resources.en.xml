@@ -767,6 +767,8 @@
 			<Control ID="btnHd">HD (4×)</Control>
 			<Control ID="lblResolution">Internal resolution</Control>
 			<Control ID="lblReload">Reload the game to apply a new resolution. Higher scales use more GPU memory.</Control>
+			<Control ID="chkFrameInterpolation">Frame interpolation (experimental)</Control>
+			<Control ID="lblFrameInterpolation">Uses motion estimates to smooth low frame rates. Adds 1–2 refresh intervals of display latency and may cause ghosting during fast motion.</Control>
 			<Control ID="grpVi">Video interface (VI) filters</Control>
 			<Control ID="chkAntiAliasing">Anti-aliasing</Control>
 			<Control ID="chkBilinear">Bilinear interpolation</Control>

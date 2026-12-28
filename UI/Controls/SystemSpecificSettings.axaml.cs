@@ -1,17 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Data;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
-using Mesen.Config;
-using Mesen.Localization;
 using Mesen.Utilities;
 using Mesen.ViewModels;
-using Mesen.Windows;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Reflection;
 
 namespace Mesen.Controls
 {
@@ -34,6 +27,9 @@ namespace Mesen.Controls
 		private void InitializeComponent()
 		{
 			AvaloniaXamlLoader.Load(this);
+			bool supportsN64 = FolderHelper.SupportsN64;
+			this.GetControl<ButtonWithIcon>("N64Button").IsVisible = supportsN64;
+			this.GetControl<UniformGrid>("SystemButtons").Columns = supportsN64 ? 3 : 4;
 		}
 
 		private void OnClickNes(object sender, RoutedEventArgs e)
@@ -74,12 +70,6 @@ namespace Mesen.Controls
 		private void OnClickN64(object sender, RoutedEventArgs e)
 		{
 			NavigateTo(ConfigWindowTab.N64);
-		}
-
-		protected override void OnLoaded(RoutedEventArgs e)
-		{
-			base.OnLoaded(e);
-			this.GetControl<ButtonWithIcon>("N64Button").IsVisible = FolderHelper.SupportsN64 && ConfigType is ConfigType.Input or ConfigType.Video;
 		}
 
 		private void OnClickWs(object sender, RoutedEventArgs e)
@@ -173,7 +163,11 @@ namespace Mesen.Controls
 
 					case ConfigWindowTab.N64:
 						if(cfg.N64 != null) {
-							cfg.N64.SelectedTab = ConfigType == ConfigType.Video ? N64ConfigTab.Video : N64ConfigTab.Input;
+							cfg.N64.SelectedTab = ConfigType switch {
+								ConfigType.Input => N64ConfigTab.Input,
+								ConfigType.Video => N64ConfigTab.Video,
+								_ => cfg.N64.SelectedTab,
+							};
 						}
 						break;
 

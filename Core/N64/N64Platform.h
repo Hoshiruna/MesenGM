@@ -45,5 +45,6 @@ public:
 	std::vector<uint8_t> GetSaveData();
 	void Reset();
 	uint32_t RunFrame(N64Frame& frame);
+	void Present(N64Video& video);
 	void Shutdown();
 };

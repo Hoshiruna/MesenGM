@@ -13,16 +13,16 @@
 	HorizontalAlignment="Left"
 >
 	<c:OptionSection Header="{l:Translate lblSystemSpecificSettings}" Margin="0">
-		<WrapPanel Orientation="Horizontal" MaxWidth="470">
-			<c:ButtonWithIcon Icon="Assets/NesIcon.png" Text="{l:Translate lblNes}" MinWidth="110" Click="OnClickNes" />
-			<c:ButtonWithIcon Icon="Assets/SnesIcon.png" Text="{l:Translate lblSnes}" MinWidth="110" Click="OnClickSnes" />
-			<c:ButtonWithIcon Icon="Assets/GameboyIcon.png" Text="{l:Translate lblGameboy}" MinWidth="110" Click="OnClickGameboy" />
-			<c:ButtonWithIcon Icon="Assets/GbaIcon.png" Text="{l:Translate lblGba}" MinWidth="110" Click="OnClickGba" />
-			<c:ButtonWithIcon Icon="Assets/PceIcon.png" Text="{l:Translate lblPcEngine}" MinWidth="110" Click="OnClickPcEngine" />
-			<c:ButtonWithIcon Icon="Assets/SmsIcon.png" Text="{l:Translate lblSms}" MinWidth="110" Click="OnClickSms" />
-			<c:ButtonWithIcon Icon="Assets/GenesisIcon.png" Text="{l:Translate lblGenesis}" MinWidth="110" Click="OnClickGenesis" />
-			<c:ButtonWithIcon Icon="Assets/WsIcon.png" Text="{l:Translate lblWs}" MinWidth="110" Click="OnClickWs" />
-			<c:ButtonWithIcon Name="N64Button" ShowIcon="False" Text="{l:Translate lblN64}" MinWidth="110" Click="OnClickN64" />
-		</WrapPanel>
+		<UniformGrid Name="SystemButtons" MinWidth="448" MaxWidth="470">
+			<c:ButtonWithIcon Icon="Assets/NesIcon.png" Text="{l:Translate lblNes}" HorizontalAlignment="Stretch" Click="OnClickNes" />
+			<c:ButtonWithIcon Icon="Assets/SnesIcon.png" Text="{l:Translate lblSnes}" HorizontalAlignment="Stretch" Click="OnClickSnes" />
+			<c:ButtonWithIcon Icon="Assets/GameboyIcon.png" Text="{l:Translate lblGameboy}" HorizontalAlignment="Stretch" Click="OnClickGameboy" />
+			<c:ButtonWithIcon Icon="Assets/GbaIcon.png" Text="{l:Translate lblGba}" HorizontalAlignment="Stretch" Click="OnClickGba" />
+			<c:ButtonWithIcon Icon="Assets/PceIcon.png" Text="{l:Translate lblPcEngine}" HorizontalAlignment="Stretch" Click="OnClickPcEngine" />
+			<c:ButtonWithIcon Icon="Assets/SmsIcon.png" Text="{l:Translate lblSms}" HorizontalAlignment="Stretch" Click="OnClickSms" />
+			<c:ButtonWithIcon Icon="Assets/GenesisIcon.png" Text="{l:Translate lblGenesis}" HorizontalAlignment="Stretch" Click="OnClickGenesis" />
+			<c:ButtonWithIcon Icon="Assets/WsIcon.png" Text="{l:Translate lblWs}" HorizontalAlignment="Stretch" Click="OnClickWs" />
+			<c:ButtonWithIcon Name="N64Button" Icon="Assets/Nintendo64Icon.png" Text="{l:Translate lblN64}" HorizontalAlignment="Stretch" Click="OnClickN64" />
+		</UniformGrid>
 	</c:OptionSection>
 </UserControl>

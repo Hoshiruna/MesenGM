@@ -195,7 +195,10 @@
 			
 			<TabItem Content="{Binding N64}" IsVisible="{Binding SupportsN64}">
 				<TabItem.Header>
-					<TextBlock Margin="26 0 0 0" VerticalAlignment="Center" Text="{l:Translate tabN64}" />
+					<StackPanel Orientation="Horizontal">
+						<Image Source="/Assets/Nintendo64Icon.png" Margin="0 0 10 0" />
+						<TextBlock VerticalAlignment="Center" Text="{l:Translate tabN64}" />
+					</StackPanel>
 				</TabItem.Header>
 			</TabItem>
 

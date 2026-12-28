@@ -3687,6 +3687,8 @@
     <ClInclude Include="N64\Graphics\N64CommandProcessor.h"><Filter>N64\Graphics</Filter></ClInclude>
     <ClCompile Include="N64\Graphics\N64CommandRing.cpp"><Filter>N64\Graphics</Filter></ClCompile>
     <ClInclude Include="N64\Graphics\N64CommandRing.h"><Filter>N64\Graphics</Filter></ClInclude>
+    <ClCompile Include="N64\Graphics\N64FrameInterpolator.cpp"><Filter>N64\Graphics</Filter></ClCompile>
+    <ClInclude Include="N64\Graphics\N64FrameInterpolator.h"><Filter>N64\Graphics</Filter></ClInclude>
     <ClInclude Include="N64\Graphics\N64GpuWorker.h"><Filter>N64\Graphics</Filter></ClInclude>
     <ClCompile Include="N64\Graphics\N64Graphics.cpp"><Filter>N64\Graphics</Filter></ClCompile>
     <ClInclude Include="N64\Graphics\N64Graphics.h"><Filter>N64\Graphics</Filter></ClInclude>

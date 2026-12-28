@@ -45,6 +45,7 @@ namespace Mesen.Windows
 		private bool _testModeEnabled;
 		private bool _needCloseValidation = true;
 		private bool _isClosing = false;
+		private bool _openFilePending;
 
 		private bool _preventFullscreenToggle = false;
 

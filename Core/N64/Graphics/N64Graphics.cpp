@@ -9,13 +9,13 @@ using Source = N64InterruptController::Source;
 
 void N64Graphics::Reset(bool pal)
 {
+	_pal = pal;
 	ResetGpu();
 	_command = {};
 	_span = {};
 	_words = 0;
 	_vi = {};
 	_clock = DpClock = 0;
-	_pal = pal;
 	_line = 0;
 	_field = FrameReady = false;
 }

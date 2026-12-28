@@ -36,6 +36,8 @@
 								<c:EnumComboBox SelectedItem="{Binding Config.ResolutionScale}" MinWidth="165" />
 							</StackPanel>
 							<TextBlock Text="{l:Translate lblReload}" TextWrapping="Wrap" MaxWidth="370" HorizontalAlignment="Left" />
+							<CheckBox Content="{l:Translate chkFrameInterpolation}" IsChecked="{Binding Config.FrameInterpolation}" />
+							<TextBlock Text="{l:Translate lblFrameInterpolation}" TextWrapping="Wrap" MaxWidth="370" HorizontalAlignment="Left" />
 						</StackPanel>
 					</c:OptionSection>
 					<c:OptionSection Header="{l:Translate grpVi}">

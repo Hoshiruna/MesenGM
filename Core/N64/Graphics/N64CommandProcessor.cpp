@@ -158,8 +158,7 @@ namespace N64Gpu
 
 	void N64CommandProcessor::begin_frame_context()
 	{
-		flush();
-		DrainCommandRing();
+		// scanout() already drained the ring and submitted all pending RDP work.
 		device.next_frame_context();
 	}
 
@@ -744,15 +743,21 @@ namespace N64Gpu
 			dump_in_command_list = true;
 		}
 
-		EnqueueCommandInner(num_words, words);
+		const Op op = Op((words[0] >> 24) & 63);
+		if(op == Op::SyncFull) {
+			// MetaSignalTimeline flushes the renderer itself. Wait for its memory
+			// writes before the DP interrupt, without queueing a second flush.
+			WaitForTimeline(SignalTimeline());
+		} else {
+			EnqueueCommandInner(num_words, words);
+		}
 
 		if(dump_writer) {
-			uint32_t cmd_id = (words[0] >> 24) & 63;
-			if(Op(cmd_id) == Op::SyncFull) {
+			if(op == Op::SyncFull) {
 				dump_writer->signal_complete();
 				dump_in_command_list = false;
 			} else {
-				dump_writer->emit_command(cmd_id, words, num_words);
+				dump_writer->emit_command(uint32_t(op), words, num_words);
 			}
 		}
 	}
@@ -911,7 +916,6 @@ namespace N64Gpu
 
 	void N64CommandProcessor::idle()
 	{
-		flush();
 		WaitForTimeline(SignalTimeline());
 	}
 

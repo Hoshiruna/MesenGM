@@ -22,6 +22,9 @@ public partial class N64Config : BaseConfig<N64Config>
 	[ObservableProperty] public partial bool Divot { get; set; } = true;
 	[ObservableProperty] public partial bool DitherFilter { get; set; } = true;
 
+	[ObservableProperty]
+	public partial bool FrameInterpolation { get; set; }
+
 	internal void InitializeDefaults()
 	{
 		// Keep both input devices available when upgrading from fixed N64 controls.
@@ -37,7 +40,8 @@ public partial class N64Config : BaseConfig<N64Config>
 				AntiAliasing = AntiAliasing,
 				Bilinear = Bilinear,
 				Divot = Divot,
-				DitherFilter = DitherFilter
+				DitherFilter = DitherFilter,
+				FrameInterpolation = FrameInterpolation
 			});
 		}
 	}
@@ -52,4 +56,7 @@ public struct InteropN64Config
 	[MarshalAs(UnmanagedType.I1)] public bool Bilinear;
 	[MarshalAs(UnmanagedType.I1)] public bool Divot;
 	[MarshalAs(UnmanagedType.I1)] public bool DitherFilter;
+
+	[MarshalAs(UnmanagedType.I1)]
+	public bool FrameInterpolation;
 }

@@ -8,6 +8,7 @@ struct N64ViOptions
 	bool Bilinear = true;
 	bool Divot = true;
 	bool DitherFilter = true;
+	bool FrameInterpolation = false;
 };
 
 struct N64Video

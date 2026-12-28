@@ -125,9 +125,15 @@ uint32_t N64Platform::RunFrame(N64Frame& frame)
 	uint32_t clocks = _session->Machine.RunFrame();
 	frame.Audio.swap(_session->Audio.Samples);
 	frame.InputPolled = _session->Machine.Pif.Joybus.IsPolled();
-
-	_session->Machine.Graphics.Present(frame.Video);
 	return clocks;
+}
+
+void N64Platform::Present(N64Video& video)
+{
+	std::lock_guard<std::mutex> lock(_sessionMutex);
+	if(_session) {
+		_session->Machine.Graphics.Present(video);
+	}
 }
 
 void N64Platform::Shutdown()

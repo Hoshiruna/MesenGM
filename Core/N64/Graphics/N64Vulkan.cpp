@@ -4,27 +4,68 @@
 #include "../N64Bus.h"
 #include "../N64Video.h"
 #include "N64CommandProcessor.h"
+#include "N64FrameInterpolator.h"
 #include <thread_id.hpp>
 
 using namespace N64Gpu;
 
 struct N64Graphics::Backend final : ValidationInterface
 {
+	struct ReadbackJob
+	{
+		VIScanoutBuffer* frame = nullptr;
+		uint32_t origin = 0;
+	};
+
+	struct ReadbackExecutor
+	{
+		Vulkan::Device& device;
+		N64Video& output;
+		N64FrameInterpolator& interpolator;
+		uint64_t& completed;
+
+		bool is_sentinel(const ReadbackJob& job) const { return !job.frame; }
+
+		void perform_work(const ReadbackJob& job)
+		{
+			auto* frame = job.frame;
+			const uint8_t* rgba = nullptr;
+			if(frame->fence) {
+				frame->fence->wait();
+				if(frame->buffer && frame->width && frame->height) {
+					rgba = static_cast<const uint8_t*>(device.map_host_buffer(*frame->buffer, Vulkan::MEMORY_ACCESS_READ_BIT));
+				}
+			}
+			output.UpdateRgba(rgba, frame->width, frame->height);
+			if(rgba) {
+				device.unmap_host_buffer(*frame->buffer, Vulkan::MEMORY_ACCESS_READ_BIT);
+				interpolator.Process(output, job.origin);
+			} else {
+				interpolator.Reset();
+			}
+		}
+
+		void notify_work_locked(const ReadbackJob&) { completed++; }
+	};
+
 	Vulkan::Context context;
 	Vulkan::Device device;
 	std::atomic<bool> failed { false };
 	std::unique_ptr<N64CommandProcessor> processor;
-	VIScanoutBuffer scanout;
-	uint32_t scanoutCount = 0, endCount = 0;
+	uint32_t scale = 1;
+	std::array<VIScanoutBuffer, 2> scanouts;
+	uint64_t submitted = 0, completed = 0;
+	bool pending = false;
+	N64Video backBuffer;
+	N64FrameInterpolator interpolator;
+	// Destroy the worker first so it drains queued reads before the buffers and device go away.
+	WorkerThread<ReadbackJob, ReadbackExecutor> reader { ReadbackExecutor { device, backBuffer, interpolator, completed } };
 
 	void report_rdp_crash(ValidationError, const char*) override { failed = true; }
 
-	void FinishScanout()
+	void WaitForReadback(uint64_t target)
 	{
-		if(scanout.fence) {
-			scanout.fence->wait();
-		}
-		endCount = scanoutCount;
+		reader.wait([this, target]() { return completed >= target; });
 	}
 };
 
@@ -63,6 +104,7 @@ bool N64Graphics::InitializeGpu(uint32_t scale)
 		return false;
 	}
 	gpu->processor->SetValidationInterface(gpu.get());
+	gpu->scale = scale;
 	_gpu = std::move(gpu);
 	return true;
 }
@@ -73,8 +115,11 @@ void N64Graphics::ResetGpu()
 		return;
 	}
 	_gpu->processor->idle();
-	_gpu->FinishScanout();
-	_gpu->scanout = {};
+	_gpu->WaitForReadback(_gpu->submitted);
+	_gpu->interpolator.Reset();
+	_gpu->scanouts = {};
+	_gpu->backBuffer.Configure(_pal, _gpu->scale);
+	_gpu->pending = true;
 	_gpu->failed = false;
 	_gpu->processor->ResetScanout();
 }
@@ -84,12 +129,7 @@ void N64Graphics::Submit(uint32_t opcode)
 	if(!_gpu || opcode < 8) {
 		return;
 	}
-	auto& processor = *_gpu->processor;
-	processor.EnqueueCommand(_words, _packet.data());
-	// FullSync makes the completed writes visible to the CPU before the MI interrupt.
-	if(opcode == static_cast<uint32_t>(Op::SyncFull)) {
-		processor.WaitForTimeline(processor.SignalTimeline());
-	}
+	_gpu->processor->EnqueueCommand(_words, _packet.data());
 	_command.crashed = _gpu->failed;
 }
 
@@ -102,9 +142,6 @@ void N64Graphics::SetRegister(uint32_t index, uint32_t data)
 
 void N64Graphics::Scanout()
 {
-	// RI initialization can cross several fields in one CPU step. Only the last
-	// field has a host consumer. Retire any earlier one here on the same thread.
-	_gpu->FinishScanout();
 	_gpu->processor->SetViRegister(VIRegister::VCurrentLine, _field);
 	ScanoutOptions options;
 	options.vi.aa = ViOptions.AntiAliasing;
@@ -115,21 +152,32 @@ void N64Graphics::Scanout()
 	options.persist_frame_on_invalid_input = true;
 	options.blend_previous_frame = false;
 	options.upscale_deinterlacing = true;
-	_gpu->processor->ScanoutAsyncBuffer(_gpu->scanout, options);
-	_gpu->scanoutCount++;
+
+	// RI initialization can cross multiple fields in a single CPU step. Never
+	// overwrite a staging buffer while the reader is still using it.
+	auto& slots = _gpu->scanouts;
+	if(_gpu->submitted >= slots.size()) {
+		_gpu->WaitForReadback(_gpu->submitted - slots.size() + 1);
+	}
+	auto& slot = slots[_gpu->submitted % slots.size()];
+	_gpu->processor->ScanoutAsyncBuffer(slot, options);
+	_gpu->submitted++;
+	_gpu->pending = true;
+	// Snapshot the VI origin here. The worker must never read live VI registers.
+	bool progressive = (_vi[0] & VI_CONTROL_TYPE_RGBA5551_BIT) && !(_vi[0] & VI_CONTROL_SERRATE_BIT);
+	_gpu->reader.push({ &slot, ViOptions.FrameInterpolation && progressive ? _vi[1] : 0 });
 	_gpu->processor->begin_frame_context();
 }
 
 void N64Graphics::Readback(N64Video& video)
 {
-	auto& frame = _gpu->scanout;
-	_gpu->FinishScanout();
-	const uint8_t* rgba = nullptr;
-	if(frame.fence && frame.buffer && frame.width && frame.height) {
-		rgba = static_cast<const uint8_t*>(_gpu->device.map_host_buffer(*frame.buffer, Vulkan::MEMORY_ACCESS_READ_BIT));
+	if(!_gpu->pending) {
+		return;
 	}
-	video.UpdateRgba(rgba, frame.width, frame.height);
-	if(rgba) {
-		_gpu->device.unmap_host_buffer(*frame.buffer, Vulkan::MEMORY_ACCESS_READ_BIT);
+	_gpu->WaitForReadback(_gpu->submitted);
+	if(video.Pixels.size() != _gpu->backBuffer.Pixels.size()) {
+		video.Configure(_pal, _gpu->scale);
 	}
+	video.Pixels.swap(_gpu->backBuffer.Pixels);
+	_gpu->pending = false;
 }
