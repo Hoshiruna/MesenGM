@@ -122,14 +122,26 @@ namespace
 }
 
 REG8 IOINPCALL iocore_inp8(UINT port)
-{ return Pc98IoBus(*pc98->io).Read(port, 1); }
+{
+	return Pc98IoBus(*pc98->io).Read(port, 1);
+}
 REG16 IOINPCALL iocore_inp16(UINT port)
-{ return Pc98IoBus(*pc98->io).Read(port, 2); }
+{
+	return Pc98IoBus(*pc98->io).Read(port, 2);
+}
 UINT32 IOINPCALL iocore_inp32(UINT port)
-{ return Pc98IoBus(*pc98->io).Read(port, 4); }
+{
+	return Pc98IoBus(*pc98->io).Read(port, 4);
+}
 void IOOUTCALL iocore_out8(UINT port, REG8 data)
-{ Pc98IoBus(*pc98->io).Write(port, data, 1); }
+{
+	Pc98IoBus(*pc98->io).Write(port, data, 1);
+}
 void IOOUTCALL iocore_out16(UINT port, REG16 data)
-{ Pc98IoBus(*pc98->io).Write(port, data, 2); }
+{
+	Pc98IoBus(*pc98->io).Write(port, data, 2);
+}
 void IOOUTCALL iocore_out32(UINT port, UINT32 data)
-{ Pc98IoBus(*pc98->io).Write(port, data, 4); }
+{
+	Pc98IoBus(*pc98->io).Write(port, data, 4);
+}

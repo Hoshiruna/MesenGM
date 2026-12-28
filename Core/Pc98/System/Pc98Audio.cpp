@@ -116,8 +116,14 @@ void sound_streamregist(void* handle, SOUNDCB callback)
 }
 
 void sound_changeclock()
-{ Pc98Audio(*pc98->mixer).ChangeClock(); }
+{
+	Pc98Audio(*pc98->mixer).ChangeClock();
+}
 void sound_sync()
-{ Pc98Audio(*pc98->mixer).Sync(); }
+{
+	Pc98Audio(*pc98->mixer).Sync();
+}
 void Pc98CopyAudio(Pc98Frame* frame)
-{ Pc98Audio(*pc98->mixer).Drain(*frame); }
+{
+	Pc98Audio(*pc98->mixer).Drain(*frame);
+}

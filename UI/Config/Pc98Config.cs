@@ -43,14 +43,23 @@ public partial class Pc98Config : BaseConfig<Pc98Config>
 	private InteropPc98Config ToInterop()
 	{
 		return new InteropPc98Config {
-			Model = (uint)Model, Multiplier = Multiplier, Memory = Memory,
+			Model = (uint)Model,
+			Multiplier = Multiplier,
+			Memory = Memory,
 			SoundBoard = SoundBoard switch { 0 => 0U, 1 => 2U, 3 => 0x14U, 4 => 0x20U, _ => 4U },
 			BaseClock20 = BaseClock20 ? 1U : 0U,
-			WriteProtect = WriteProtect ? 1U : 0U, DiskOverlay = DiskOverlay ? 1U : 0U,
-			Keyboard = Keyboard ? 1U : 0U, Mouse = Mouse ? 1U : 0U,
-			MouseSensitivity = MouseSensitivity, Midi = Midi ? 1U : 0U,
-			Up = Joystick.Up, Down = Joystick.Down, Left = Joystick.Left,
-			Right = Joystick.Right, A = Joystick.A, B = Joystick.B
+			WriteProtect = WriteProtect ? 1U : 0U,
+			DiskOverlay = DiskOverlay ? 1U : 0U,
+			Keyboard = Keyboard ? 1U : 0U,
+			Mouse = Mouse ? 1U : 0U,
+			MouseSensitivity = MouseSensitivity,
+			Midi = Midi ? 1U : 0U,
+			Up = Joystick.Up,
+			Down = Joystick.Down,
+			Left = Joystick.Left,
+			Right = Joystick.Right,
+			A = Joystick.A,
+			B = Joystick.B
 		};
 	}
 }

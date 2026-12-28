@@ -21,11 +21,11 @@ public partial class Pc98Drives : ObservableObject
 
 	public static string[] GetFormats(int drive) => drive switch {
 		2 => ["iso", "cue", "ccd", "mds", "nrg"],
-		3 => [..IdeFormats, ..ScsiFormats],
+		3 => [.. IdeFormats, .. ScsiFormats],
 		_ => ["d88", "d98", "fdi", "hdm", "2hd", "xdf", "nfd"]
 	};
 
-	public static readonly string[] BootFormats = [..GetFormats(3), ..GetFormats(0)];
+	public static readonly string[] BootFormats = [.. GetFormats(3), .. GetFormats(0)];
 
 	public static bool IsBootImage(string path) =>
 		BootFormats.Contains(Path.GetExtension(path).TrimStart('.'), StringComparer.OrdinalIgnoreCase);

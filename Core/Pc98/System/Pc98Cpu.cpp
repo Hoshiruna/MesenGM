@@ -91,9 +91,13 @@ namespace
 }
 
 int Pc98ExecuteSlice()
-{ return Pc98Cpu::ExecuteSlice(); }
+{
+	return Pc98Cpu::ExecuteSlice();
+}
 void Pc98ReadRegisters(Pc98Registers* registers)
-{ Pc98Cpu::Read(registers); }
+{
+	Pc98Cpu::Read(registers);
+}
 int Pc98Decode(uint32_t address, char* text, int capacity, uint8_t* bytes)
 {
 	return Pc98Cpu::Decode(address, text, capacity, bytes);

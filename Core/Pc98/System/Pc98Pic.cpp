@@ -148,11 +148,17 @@ namespace
 }
 
 void pic_irq()
-{ Pc98Pic(pc98->io->pic).Dispatch(); }
+{
+	Pc98Pic(pc98->io->pic).Dispatch();
+}
 void pic_setirq(REG8 irq)
-{ Pc98Pic(pc98->io->pic).Raise(irq); }
+{
+	Pc98Pic(pc98->io->pic).Raise(irq);
+}
 void pic_resetirq(REG8 irq)
-{ pc98->io->pic.pi[(irq >> 3) & 1].irr &= ~(1u << (irq & 7)); }
+{
+	pc98->io->pic.pi[(irq >> 3) & 1].irr &= ~(1u << (irq & 7));
+}
 void picmask(NEVENTITEM item)
 {
 	if(item->flag & NEVENT_SETEVENT) {

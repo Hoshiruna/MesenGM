@@ -129,7 +129,9 @@ void rs232ctimer(NEVENTITEM item)
 }
 
 UINT pit_getcount(PITCH pitch)
-{ return Pc98Pit(*pitch).Count(); }
+{
+	return Pc98Pit(*pitch).Count();
+}
 void pit_setflag(PITCH pitch, REG8 value)
 {
 	if(value & PIT_CTRL_RL) {

@@ -98,8 +98,7 @@ namespace Mesen
 		private static StartupModeWindow CreateModeChooser(IClassicDesktopStyleApplicationLifetime desktop)
 		{
 			var chooser = new StartupModeWindow();
-			chooser.ModeSelected += selected =>
-			{
+			chooser.ModeSelected += selected => {
 				// Closing the chooser should only exit the app when no mode was selected.
 				desktop.MainWindow = null;
 				chooser.Close();

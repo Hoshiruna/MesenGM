@@ -29,7 +29,7 @@ namespace Mesen.Debugger.ViewModels
 		private readonly Action<int>? _scrollToAddress;
 
 		[Obsolete("For designer only")]
-		public BreakpointListViewModel() {}
+		public BreakpointListViewModel() { }
 
 		public BreakpointListViewModel(CpuType cpuType, Action<int> scrollToAddress)
 		{

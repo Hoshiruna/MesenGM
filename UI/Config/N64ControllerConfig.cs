@@ -33,7 +33,7 @@ public enum N64Button
 
 public class N64KeyMapping : KeyMapping
 {
-	private static readonly N64Button[] _buttons = {
+	private static readonly N64Button[] ButtonOrder = {
 		N64Button.A, N64Button.B,
 		N64Button.Z, N64Button.Start,
 		N64Button.L, N64Button.R,
@@ -44,13 +44,14 @@ public class N64KeyMapping : KeyMapping
 		N64Button.Left, N64Button.StickLeft,
 		N64Button.Right, N64Button.StickRight
 	};
-	private ushort[] _keys = new ushort[_buttons.Length];
+	private ushort[] _keys = new ushort[ButtonOrder.Length];
 
 	public ushort[] Keys
 	{
 		get => _keys;
-		set {
-			_keys = new ushort[_buttons.Length];
+		set
+		{
+			_keys = new ushort[ButtonOrder.Length];
 			if(value != null) {
 				Array.Copy(value, _keys, Math.Min(value.Length, _keys.Length));
 			}
@@ -61,7 +62,7 @@ public class N64KeyMapping : KeyMapping
 
 	public override List<CustomKeyMapping> ToCustomKeys(ControllerType type, int mappingIndex)
 	{
-		return _buttons.Select(button => new CustomKeyMapping(ResourceHelper.GetEnumText(button), Keys, (int)button)).ToList();
+		return ButtonOrder.Select(button => new CustomKeyMapping(ResourceHelper.GetEnumText(button), Keys, (int)button)).ToList();
 	}
 
 	public override void ClearKeys(ControllerType type) => Array.Clear(Keys);

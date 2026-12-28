@@ -54,7 +54,8 @@ namespace Mesen.ViewModels
 		private MainMenuAction Pc98Toggle(string key, Func<Pc98Config, bool> selected, Action<Pc98Config> toggle)
 		{
 			return new MainMenuAction {
-				ActionType = ActionType.Custom, CustomText = Pc98Text(key),
+				ActionType = ActionType.Custom,
+				CustomText = Pc98Text(key),
 				IsSelected = () => selected(MainWindow.Pc98Settings),
 				OnClick = () => {
 					Pc98Config config = MainWindow.Pc98Settings;

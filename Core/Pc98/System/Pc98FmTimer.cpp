@@ -73,9 +73,13 @@ namespace
 }
 
 void fmport_a(NEVENTITEM item)
-{ Expire(item, false); }
+{
+	Expire(item, false);
+}
 void fmport_b(NEVENTITEM item)
-{ Expire(item, true); }
+{
+	Expire(item, true);
+}
 
 void opna_timer(POPNA chip, UINT irq, NEVENTID timerA, NEVENTID timerB)
 {

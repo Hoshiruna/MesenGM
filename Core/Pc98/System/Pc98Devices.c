@@ -41,9 +41,13 @@ void scrnmng_setheight(int y, int height)
 }
 
 const SCRNSURF* scrnmng_surflock(void)
-{ return &pc98->surface; }
+{
+	return &pc98->surface;
+}
 void scrnmng_surfunlock(const SCRNSURF* surf)
-{ (void)surf; }
+{
+	(void)surf;
+}
 
 RGB16 scrnmng_makepal16(RGB32 color)
 {
@@ -51,9 +55,13 @@ RGB16 scrnmng_makepal16(RGB32 color)
 }
 
 REG8 joymng_getstat(void)
-{ return pc98->joystick; }
+{
+	return pc98->joystick;
+}
 REG8 joymng_available(void)
-{ return 1; }
+{
+	return 1;
+}
 
 BYTE mousemng_getstat(SINT16* x, SINT16* y, int clear)
 {
@@ -66,7 +74,9 @@ BYTE mousemng_getstat(SINT16* x, SINT16* y, int clear)
 }
 
 uint8_t* Pc98Font(void)
-{ return fontrom; }
+{
+	return fontrom;
+}
 
 uint8_t* Pc98Palette(uint32_t* length)
 {

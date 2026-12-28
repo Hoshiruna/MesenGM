@@ -45,7 +45,6 @@ namespace Mesen.Windows
 		private bool _testModeEnabled;
 		private bool _needCloseValidation = true;
 		private bool _isClosing = false;
-		private bool _openFilePending;
 
 		private bool _preventFullscreenToggle = false;
 
@@ -305,23 +304,22 @@ namespace Mesen.Windows
 				ConfigManager.Config.Preferences.UpdateFileAssociations();
 
 				bool warnAboutPc98Firmware = App.IsPc98Mode && !FirmwareHelper.HasPc98FirmwareFiles();
-				Dispatcher.UIThread.Post(async() =>
-					{
-						if(warnAboutPc98Firmware) {
-							await MesenMsgBox.Show(this, "Pc98FirmwareMissing", MessageBoxButtons.OK, MessageBoxIcon.Warning, ConfigManager.Pc98FirmwareFolder);
-						}
+				Dispatcher.UIThread.Post(async () => {
+					if(warnAboutPc98Firmware) {
+						await MesenMsgBox.Show(this, "Pc98FirmwareMissing", MessageBoxButtons.OK, MessageBoxIcon.Warning, ConfigManager.Pc98FirmwareFolder);
+					}
 
-						cmdLine.LoadFiles();
-						cmdLine.OnAfterInit(this);
-						if(App.IsPc98Mode && cmdLine.FilesToLoad.Count == 0) {
-							await _model.MainMenu.StartPc98(this);
-						}
-						SingleInstance.Instance.SetArgumentHandler(OnArgumentsReceived);
+					cmdLine.LoadFiles();
+					cmdLine.OnAfterInit(this);
+					if(App.IsPc98Mode && cmdLine.FilesToLoad.Count == 0) {
+						await _model.MainMenu.StartPc98(this);
+					}
+					SingleInstance.Instance.SetArgumentHandler(OnArgumentsReceived);
 
-						if(ConfigManager.Config.Preferences.AutomaticallyCheckForUpdates) {
-							_model.MainMenu.CheckForUpdate(this, true);
-						}
-					});
+					if(ConfigManager.Config.Preferences.AutomaticallyCheckForUpdates) {
+						_model.MainMenu.CheckForUpdate(this, true);
+					}
+				});
 
 				ConfigApi.CheckShaderSupport();
 			});
