@@ -18,7 +18,8 @@ enum class CpuType : uint8_t
 	Ws,
 	GenesisM68K,
 	GenesisZ80,
-	Vr4300
+	Vr4300,
+	I386
 };
 
 class CpuTypeUtilities
@@ -26,6 +27,6 @@ class CpuTypeUtilities
 public:
 	static constexpr int GetCpuTypeCount()
 	{
-		return (int)CpuType::Vr4300 + 1;
+		return (int)CpuType::I386 + 1;
 	}
 };

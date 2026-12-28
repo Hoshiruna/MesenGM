@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -23,7 +24,7 @@ namespace Mesen.ViewModels
 
 		public RecentGamesViewModel()
 		{
-			Visible = ConfigManager.Config.Preferences.GameSelectionScreenMode != GameSelectionMode.Disabled;
+			Visible = !App.IsPc98Mode && ConfigManager.Config.Preferences.GameSelectionScreenMode != GameSelectionMode.Disabled;
 		}
 
 		public void Init(GameScreenMode mode)
@@ -56,7 +57,9 @@ namespace Mesen.ViewModels
 
 				List<string> files = Directory.GetFiles(ConfigManager.RecentGamesFolder, "*.rgd").OrderByDescending((file) => new FileInfo(file).LastWriteTime).ToList();
 				for(int i = 0; i < files.Count && entries.Count < 72; i++) {
-					entries.Add(new RecentGameInfo() { FileName = files[i], Name = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(files[i])) });
+					if(RecentGameInfo.MatchesMode(files[i])) {
+						entries.Add(new RecentGameInfo() { FileName = files[i], Name = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(files[i])) });
+					}
 				}
 			} else {
 				if(!Visible) {
@@ -74,9 +77,9 @@ namespace Mesen.ViewModels
 						SaveMode = mode == GameScreenMode.SaveState
 					});
 				}
-				if(mode == GameScreenMode.LoadState) {
+				if(mode == GameScreenMode.LoadState && MainWindowViewModel.Instance.GetLastSessionPath() is string lastSession) {
 					entries.Add(new RecentGameInfo() {
-						FileName = FolderHelper.GetRecentGamePath(romInfo),
+						FileName = lastSession,
 						Name = ResourceHelper.GetMessage("LastSession")
 					});
 				}
@@ -109,6 +112,25 @@ namespace Mesen.ViewModels
 		public int StateIndex { get; set; } = -1;
 		public string Name { get; set; } = "";
 		public bool SaveMode { get; set; } = false;
+
+		public static bool MatchesMode(string file)
+		{
+			if(!File.Exists(file)) {
+				return false;
+			}
+
+			// Older .rgd files only record the original extension in RomInfo.txt.
+			try {
+				using ZipArchive archive = ZipFile.OpenRead(file);
+				if(archive.GetEntry("RomInfo.txt") is ZipArchiveEntry entry) {
+					using StreamReader reader = new(entry.Open());
+					return reader.ReadLine() is string name && Pc98Drives.IsBootImage(name) == App.IsPc98Mode;
+				}
+			} catch(Exception ex) when(ex is IOException or InvalidDataException or UnauthorizedAccessException) {
+				// A missing or incomplete session cannot be resumed.
+			}
+			return false;
+		}
 
 		public bool IsEnabled()
 		{

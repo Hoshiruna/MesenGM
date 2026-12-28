@@ -103,8 +103,9 @@ namespace Mesen.Utilities
 				case EmulatorShortcut.SaveStateToFile: SaveStateToFile(); break;
 
 				case EmulatorShortcut.LoadLastSession:
-					string filename = FolderHelper.GetRecentGamePath(MainWindowModel.RomInfo);
-					LoadRomHelper.LoadRecentGame(filename, true);
+					if(MainWindowModel.GetLastSessionPath() is string filename) {
+						LoadRomHelper.LoadRecentGame(filename, true);
+					}
 					break;
 
 				case EmulatorShortcut.LoadStateDialog:

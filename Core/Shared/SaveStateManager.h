@@ -41,7 +41,7 @@ public:
 	void SaveRecentGame(string romName, string romPath, string patchPath);
 	void LoadRecentGame(string filename, bool resetGame);
 
-	int32_t GetSaveStatePreview(string saveStatePath, uint8_t* pngData);
+	int32_t GetSaveStatePreview(string saveStatePath, uint8_t* pngData, uint32_t capacity);
 
 	void SelectSaveSlot(int slotIndex);
 	void MoveToNextSlot();

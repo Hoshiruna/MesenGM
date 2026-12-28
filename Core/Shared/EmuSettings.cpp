@@ -38,6 +38,7 @@ void EmuSettings::CopySettings(EmuSettings& src)
 	SetWsConfig(src._ws);
 	SetGenesisConfig(src._genesis);
 	SetN64Config(*src.GetN64Config());
+	SetPc98Config(src.GetPc98Config(), src.GetPc98StorageId());
 
 	_shader = src._shader;
 }
@@ -161,6 +162,16 @@ void EmuSettings::Serialize(Serializer& s)
 			SV(_gba.Controller.Type);
 			break;
 
+		case ConsoleType::Pc98: {
+			auto lock = _pc98Lock.AcquireSafe();
+			SV(_pc98.Model);
+			SV(_pc98.Multiplier);
+			SV(_pc98.Memory);
+			SV(_pc98.SoundBoard);
+			SV(_pc98.BaseClock20);
+			break;
+		}
+
 		case ConsoleType::Ws:
 			SV(_ws.Model);
 			SV(_ws.UseBootRom);
@@ -173,10 +184,10 @@ void EmuSettings::Serialize(Serializer& s)
 
 uint32_t EmuSettings::GetVersion()
 {
-	//Version 0.0.1
+	//Version 0.0.2
 	uint16_t major = 0;
 	uint8_t minor = 0;
-	uint8_t revision = 1;
+	uint8_t revision = 2;
 	return (major << 16) | (minor << 8) | revision;
 }
 
@@ -371,6 +382,25 @@ shared_ptr<const N64Config> EmuSettings::GetN64Config() const
 	return std::atomic_load(&_n64);
 }
 
+void EmuSettings::SetPc98Config(const Pc98Config& config, const string& storageId)
+{
+	auto lock = _pc98Lock.AcquireSafe();
+	_pc98 = config;
+	_pc98StorageId = storageId.size() == 32 && storageId.find_first_not_of("0123456789abcdef") == string::npos ? storageId : "";
+}
+
+Pc98Config EmuSettings::GetPc98Config()
+{
+	auto lock = _pc98Lock.AcquireSafe();
+	return _pc98;
+}
+
+string EmuSettings::GetPc98StorageId()
+{
+	auto lock = _pc98Lock.AcquireSafe();
+	return _pc98StorageId;
+}
+
 void EmuSettings::SetGameConfig(GameConfig& config)
 {
 	_game = config;
@@ -535,6 +565,7 @@ OverscanDimensions EmuSettings::GetOverscan()
 		case ConsoleType::Gameboy:
 		case ConsoleType::Gba:
 		case ConsoleType::Ws:
+		case ConsoleType::Pc98:
 			break;
 	}
 
@@ -569,7 +600,7 @@ double EmuSettings::GetAspectRatio(ConsoleRegion region, FrameInfo baseFrameSize
 
 		//For auto, ntsc and pal, these are PAR ratios, so multiply them with the base screen's aspect ratio to get the expected screen aspect ratio
 		case VideoAspectRatio::Auto:
-			if(_emu->GetConsoleType() == ConsoleType::N64) {
+			if(_emu->GetConsoleType() == ConsoleType::N64 || _emu->GetConsoleType() == ConsoleType::Pc98) {
 				return 4.0 / 3.0;
 			}
 			if(_emu->GetConsoleType() == ConsoleType::Gameboy || _emu->GetConsoleType() == ConsoleType::Gba || _emu->GetConsoleType() == ConsoleType::Ws) {

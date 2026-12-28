@@ -2,6 +2,8 @@
 #include "Core/Shared/Emulator.h"
 #include "Core/Shared/DebuggerRequest.h"
 #include "Core/Debugger/Debugger.h"
+#include "Core/Debugger/DebugBreakHelper.h"
+#include "Core/Pc98/Pc98Console.h"
 #include "Core/Debugger/IDebugger.h"
 #include "Core/Debugger/MemoryDumper.h"
 #include "Core/Debugger/MemoryAccessCounter.h"
@@ -55,6 +57,42 @@ void WrapDebuggerCall(std::function<void(Debugger* debugger)> func)
 
 extern "C"
 {
+	// Read a whole listing under one break request so every row uses the same CS and paging mode.
+	struct Pc98Line
+	{
+		uint32_t address;
+		uint8_t length;
+		uint8_t bytes[15];
+		char text[256];
+	};
+
+	static_assert(sizeof(Pc98Registers) == 76 && sizeof(Pc98Line) == 276, "Keep Pc98DebugApi.cs in sync");
+
+	DllExport int32_t __stdcall ReadPc98Listing(Pc98Registers* regs, int64_t address, Pc98Line* lines, int32_t count)
+	{
+		return WrapDebuggerCall<int32_t>([&](Debugger* dbg) {
+			if(!regs || !dbg->HasCpuType(CpuType::I386) || count < 0 || count > 100 || (count && !lines)) {
+				return -1;
+			}
+			DebugBreakHelper pause(dbg);
+			const auto& machine = static_cast<Pc98Console*>(dbg->GetConsole())->GetMachine();
+			*regs = machine.ReadRegisters();
+			uint32_t pc = address < 0 ? regs->csBase + regs->eip : static_cast<uint32_t>(address);
+			int32_t index = 0;
+			while(index < count) {
+				auto& line = lines[index];
+				line.address = pc;
+				line.length = static_cast<uint8_t>(machine.Decode(pc, line.text, sizeof(line.text), line.bytes));
+				if(!line.length) {
+					break;
+				}
+				pc += line.length;
+				index++;
+			}
+			return index;
+		});
+	}
+
 	//Debugger wrapper
 	DllExport void __stdcall InitializeDebugger()
 	{

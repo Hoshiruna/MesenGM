@@ -1,4 +1,6 @@
 #include "pch.h"
+#include <filesystem>
+#include "Pc98/Pc98Types.h"
 #include "Utilities/FolderUtilities.h"
 #include "Utilities/ZipWriter.h"
 #include "Utilities/ZipReader.h"
@@ -103,22 +105,41 @@ bool SaveStateManager::SaveState(string filepath, bool showSuccessMessage)
 	if(!_emu->SupportsSaveStates()) {
 		return false;
 	}
-	ofstream file(filepath, ios::out | ios::binary);
-
-	if(file) {
-		{
-			auto lock = _emu->AcquireLock();
-			SaveState(file);
-			_emu->ProcessEvent(EventType::StateSaved);
+	// Finish capturing before opening the slot. A media change or a failed capture
+	// must leave the previous save intact.
+	stringstream snapshot;
+	{
+		auto lock = _emu->AcquireLock();
+		if(!_emu->SupportsSaveStates()) {
+			return false;
 		}
+		SaveState(snapshot);
+		if(!snapshot) {
+			return false;
+		}
+		const string temp = filepath + ".tmp";
+		ofstream file(temp, ios::out | ios::binary);
+		if(!file) {
+			return false;
+		}
+		file << snapshot.rdbuf();
 		file.close();
-
-		if(showSuccessMessage) {
-			MessageManager::DisplayMessage("SaveStates", "SaveStateSavedFile", filepath);
+		std::error_code error;
+		auto staged = std::filesystem::u8path(temp);
+		if(file) {
+			std::filesystem::rename(staged, std::filesystem::u8path(filepath), error);
 		}
-		return true;
+		if(!file || error) {
+			std::filesystem::remove(staged, error);
+			return false;
+		}
+		_emu->ProcessEvent(EventType::StateSaved);
 	}
-	return false;
+
+	if(showSuccessMessage) {
+		MessageManager::DisplayMessage("SaveStates", "SaveStateSavedFile", filepath);
+	}
+	return true;
 }
 
 void SaveStateManager::SaveState(int stateIndex, bool displayMessage)
@@ -142,7 +163,10 @@ void SaveStateManager::SaveVideoData(ostream& stream)
 
 	unsigned long compressedSize = compressBound(frame.FrameBufferSize);
 	vector<uint8_t> compressedData(compressedSize, 0);
-	compress2(compressedData.data(), &compressedSize, (const unsigned char*)frame.FrameBuffer, frame.FrameBufferSize, MZ_DEFAULT_LEVEL);
+	if(compress2(compressedData.data(), &compressedSize, (const unsigned char*)frame.FrameBuffer, frame.FrameBufferSize, MZ_DEFAULT_LEVEL) != MZ_OK) {
+		stream.setstate(ios::failbit);
+		return;
+	}
 
 	WriteValue(stream, (uint32_t)compressedSize);
 	stream.write((char*)compressedData.data(), (uint32_t)compressedSize);
@@ -156,8 +180,13 @@ bool SaveStateManager::GetVideoData(vector<uint8_t>& out, RenderedFrame& frame, 
 	frame.Scale = ReadValue(stream) / 100.0;
 
 	uint32_t compressedSize = ReadValue(stream);
-	if(compressedSize > 1024 * 1024 * 2) {
-		//Data is larger than 2mb, this is probably invalid
+	if(!stream || !frame.Width || !frame.Height || !frameBufferSize || frameBufferSize > 2 * 1024 * 1024 ||
+		!compressedSize || compressedSize > compressBound(frameBufferSize)) {
+		return false;
+	}
+	// PC-98 stores packed RGB565. Other video filters can expand a smaller native buffer.
+	if(_emu->GetConsoleType() == ConsoleType::Pc98 &&
+		(frame.Width > Pc98Pitch || frame.Height > Pc98Rows || frameBufferSize != frame.Width * frame.Height * sizeof(uint16_t))) {
 		return false;
 	}
 
@@ -166,7 +195,7 @@ bool SaveStateManager::GetVideoData(vector<uint8_t>& out, RenderedFrame& frame, 
 
 	out = vector<uint8_t>(frameBufferSize, 0);
 	unsigned long decompSize = frameBufferSize;
-	if(uncompress(out.data(), &decompSize, compressedData.data(), (unsigned long)compressedData.size()) == MZ_OK) {
+	if(stream && uncompress(out.data(), &decompSize, compressedData.data(), (unsigned long)compressedData.size()) == MZ_OK && decompSize == frameBufferSize) {
 		return true;
 	}
 	return false;
@@ -186,7 +215,7 @@ bool SaveStateManager::LoadState(istream& stream)
 
 	char header[3];
 	stream.read(header, 3);
-	if(memcmp(header, "MSS", 3) == 0) {
+	if(stream && memcmp(header, "MSS", 3) == 0) {
 		uint32_t emuVersion = ReadValue(stream);
 		if(emuVersion > _emu->GetSettings()->GetVersion()) {
 			MessageManager::DisplayMessage("SaveStates", "SaveStateNewerVersion");
@@ -221,9 +250,10 @@ bool SaveStateManager::LoadState(istream& stream)
 
 		uint32_t nameLength = ReadValue(stream);
 
-		vector<char> nameBuffer(nameLength);
-		stream.read(nameBuffer.data(), nameBuffer.size());
-		string romName(nameBuffer.data(), nameLength);
+		if(!stream || nameLength > 65536 || !stream.seekg(nameLength, ios::cur)) {
+			MessageManager::DisplayMessage("SaveStates", "SaveStateInvalidFile");
+			return false;
+		}
 
 		DeserializeResult result = _emu->Deserialize(stream, fileFormatVersion, false, stateConsoleType);
 
@@ -288,6 +318,12 @@ void SaveStateManager::SaveRecentGame(string romName, string romPath, string pat
 		return;
 	}
 
+	std::stringstream stateStream;
+	SaveStateManager::SaveState(stateStream);
+	if(!stateStream) {
+		return;
+	}
+
 	string romFilename = FolderUtilities::GetFilename(_emu->GetRomInfo().RomFile.GetFileName(), true);
 	string filename = FolderUtilities::GetFilename(romFilename, false) + FolderUtilities::GetExtension(romFilename) + ".rgd";
 	ZipWriter writer;
@@ -297,8 +333,6 @@ void SaveStateManager::SaveRecentGame(string romName, string romPath, string pat
 	_emu->GetVideoDecoder()->TakeScreenshot(pngStream);
 	writer.AddFile(pngStream, "Screenshot.png");
 
-	std::stringstream stateStream;
-	SaveStateManager::SaveState(stateStream);
 	writer.AddFile(stateStream, "Savestate.mss");
 
 	std::stringstream romInfoStream;
@@ -360,7 +394,7 @@ void SaveStateManager::LoadRecentGame(string filename, bool resetGame)
 	}
 }
 
-int32_t SaveStateManager::GetSaveStatePreview(string saveStatePath, uint8_t* pngData)
+int32_t SaveStateManager::GetSaveStatePreview(string saveStatePath, uint8_t* pngData, uint32_t capacity)
 {
 	ifstream stream(saveStatePath, ios::binary);
 
@@ -370,7 +404,7 @@ int32_t SaveStateManager::GetSaveStatePreview(string saveStatePath, uint8_t* png
 
 	char header[3];
 	stream.read(header, 3);
-	if(memcmp(header, "MSS", 3) == 0) {
+	if(stream && memcmp(header, "MSS", 3) == 0) {
 		uint32_t emuVersion = ReadValue(stream);
 		if(emuVersion > _emu->GetSettings()->GetVersion()) {
 			return -1;
@@ -385,9 +419,10 @@ int32_t SaveStateManager::GetSaveStatePreview(string saveStatePath, uint8_t* png
 			//Format 3 stores a 40-byte SHA-1 field before the console type.
 			stream.seekg(40, ios::cur);
 		}
-
-		//Skip console type field
-		stream.seekg(4, ios::cur);
+		auto source = static_cast<ConsoleType>(ReadValue(stream));
+		if(source != _emu->GetConsoleType()) {
+			return -1;
+		}
 
 		vector<uint8_t> frameData;
 		RenderedFrame frame;
@@ -404,9 +439,11 @@ int32_t SaveStateManager::GetSaveStatePreview(string saveStatePath, uint8_t* png
 			PNGHelper::WritePNG(pngStream, filter->GetOutputBuffer(), frameInfo.Width, frameInfo.Height);
 
 			string data = pngStream.str();
-			memcpy(pngData, data.c_str(), data.size());
-
-			return (int32_t)frameData.size();
+			if(!pngData || data.size() > capacity) {
+				return -1;
+			}
+			memcpy(pngData, data.data(), data.size());
+			return static_cast<int32_t>(data.size());
 		}
 	}
 	return -1;

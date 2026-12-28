@@ -508,13 +508,19 @@ void GenesisYm2612::ClockOnce()
 // ============================================================================
 // IO (ares io.cpp - verbatim register decode, port-aware address mapping)
 // ============================================================================
-uint8_t GenesisYm2612::ReadStatus(uint64_t masterClock)
+uint8_t GenesisYm2612::ReadStatus(uint8_t port, uint64_t masterClock)
 {
 	Run(masterClock);
+	if(port != 0 && _settings->GetGenesisConfig().Ym2612StatusPort0Only) {
+		return masterClock < _statusLatchUntil ? _statusLatch : 0;
+	}
+
 	uint8_t status = _timerA.line | (_timerB.line << 1);
 	if(masterClock < _busyUntil) {
 		status |= 0x80;
 	}
+	_statusLatch = status;
+	_statusLatchUntil = masterClock + StatusHoldMasterClocks;
 	return status;
 }
 
@@ -836,8 +842,15 @@ void GenesisYm2612::Serialize(Serializer& s)
 	}
 
 	if(s.GetFormat() != SerializeFormat::Map) {
+		if(!s.IsSaving()) {
+			//Older save states have no status latch fields.
+			_statusLatch = 0;
+			_statusLatchUntil = 0;
+		}
 		SV(_prevMasterClock);
 		SV(_busyUntil);
+		SV(_statusLatch);
+		SV(_statusLatchUntil);
 		//Filter state (z1) — coefficients are recomputed in ResetOutputFilters()
 		//above (on load), only the transient state needs saving.
 		SV(_hpfLeft.z1);
@@ -907,6 +920,8 @@ void GenesisYm2612::Reset()
 	ResetAudioOutput();
 	_prevMasterClock = _console->GetMasterClock();
 	_busyUntil = 0;
+	_statusLatch = 0;
+	_statusLatchUntil = 0;
 	ResetOutputFilters();
 }
 

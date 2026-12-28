@@ -26,15 +26,15 @@ namespace Mesen.Debugger.ViewModels
 		public List<int> ColumnWidths { get; } = ConfigManager.Config.Debug.Debugger.BreakpointListColumnWidths;
 
 		public CpuType CpuType { get; }
-		public DebuggerWindowViewModel Debugger { get; }
+		private readonly Action<int>? _scrollToAddress;
 
 		[Obsolete("For designer only")]
-		public BreakpointListViewModel() : this(CpuType.Snes, new()) { }
+		public BreakpointListViewModel() {}
 
-		public BreakpointListViewModel(CpuType cpuType, DebuggerWindowViewModel debugger)
+		public BreakpointListViewModel(CpuType cpuType, Action<int> scrollToAddress)
 		{
 			CpuType = cpuType;
-			Debugger = debugger;
+			_scrollToAddress = scrollToAddress;
 		}
 
 		public void Sort(object? param)
@@ -71,8 +71,56 @@ namespace Mesen.Debugger.ViewModels
 			}
 		}
 
+		private int? GetSelectedAddress()
+		{
+			if(Selection.SelectedItems.Count != 1 || Selection.SelectedItem is not BreakpointViewModel vm || !vm.Breakpoint.SupportsExec) {
+				return null;
+			}
+			if(vm.Breakpoint.MemoryType == MemoryType.Pc98Memory) {
+				return unchecked((int)vm.Breakpoint.StartAddress);
+			}
+			int address = vm.Breakpoint.GetRelativeAddress();
+			return address >= 0 ? address : null;
+		}
+
+		private void GoToSelection()
+		{
+			if(GetSelectedAddress() is int address) {
+				_scrollToAddress?.Invoke(address);
+			}
+		}
+
+		private bool CanViewSelectionInMemory()
+		{
+			if(Selection.SelectedItems.Count != 1 || Selection.SelectedItem is not BreakpointViewModel vm) {
+				return false;
+			}
+			Breakpoint bp = vm.Breakpoint;
+			return bp.MemoryType != MemoryType.Pc98Memory || bp.StartAddress < DebugApi.GetMemorySize(bp.MemoryType);
+		}
+
+		private void ViewSelectionInMemory()
+		{
+			if(Selection.SelectedItem is BreakpointViewModel vm) {
+				MemoryToolsWindow.ShowInMemoryTools(vm.Breakpoint.MemoryType, (int)vm.Breakpoint.StartAddress);
+			}
+		}
+
 		public void InitContextMenu(Control parent)
 		{
+			var goTo = new ContextMenuAction {
+				ActionType = ActionType.GoToLocation,
+				Shortcut = () => ConfigManager.Config.Debug.Shortcuts.Get(DebuggerShortcut.BreakpointList_GoToLocation),
+				IsEnabled = () => GetSelectedAddress().HasValue,
+				OnClick = GoToSelection
+			};
+			var viewMemory = new ContextMenuAction {
+				ActionType = ActionType.ViewInMemoryViewer,
+				Shortcut = () => ConfigManager.Config.Debug.Shortcuts.Get(DebuggerShortcut.BreakpointList_ViewInMemoryViewer),
+				IsEnabled = CanViewSelectionInMemory,
+				OnClick = ViewSelectionInMemory
+			};
+
 			AddDisposables(DebugShortcutManager.CreateContextMenu(parent, new object[] {
 				new ContextMenuAction() {
 					ActionType = ActionType.AddBreakpoint,
@@ -145,30 +193,8 @@ namespace Mesen.Debugger.ViewModels
 
 				new ContextMenuSeparator(),
 
-				new ContextMenuAction() {
-					ActionType = ActionType.GoToLocation,
-					Shortcut = () => ConfigManager.Config.Debug.Shortcuts.Get(DebuggerShortcut.BreakpointList_GoToLocation),
-					IsEnabled = () => Selection.SelectedItems.Count == 1 && Selection.SelectedItem is BreakpointViewModel vm && vm.Breakpoint.SupportsExec && vm.Breakpoint.GetRelativeAddress() >= 0,
-					OnClick = () => {
-						if(Selection.SelectedItem is BreakpointViewModel vm && vm.Breakpoint.SupportsExec) {
-							int addr = vm.Breakpoint.GetRelativeAddress();
-							if(addr >= 0) {
-								Debugger.ScrollToAddress(addr);
-							}
-						}
-					}
-				},
-
-				new ContextMenuAction() {
-					ActionType = ActionType.ViewInMemoryViewer,
-					Shortcut = () => ConfigManager.Config.Debug.Shortcuts.Get(DebuggerShortcut.BreakpointList_ViewInMemoryViewer),
-					IsEnabled = () => Selection.SelectedItems.Count == 1,
-					OnClick = () => {
-						if(Selection.SelectedItem is BreakpointViewModel vm) {
-							MemoryToolsWindow.ShowInMemoryTools(vm.Breakpoint.MemoryType, (int)vm.Breakpoint.StartAddress);
-						}
-					}
-				}
+				goTo,
+				viewMemory,
 			}));
 		}
 	}

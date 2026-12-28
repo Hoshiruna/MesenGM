@@ -78,6 +78,12 @@ namespace Mesen.Windows
 				new("volk", "Arseny Kapoulkine", "MIT", "https://github.com/zeux/volk"),
 				new("Vulkan-Headers", "Khronos Group", "Apache-2.0", "https://github.com/KhronosGroup/Vulkan-Headers"),
 				new("xxHash", "Yann Collet", "BSD 2-clause", "https://github.com/Cyan4973/xxHash"),
+				new("Berkeley SoftFloat 3e", "John R. Hauser", "BSD 3-clause", "https://github.com/ucb-bar/berkeley-softfloat-3"),
+				new("CommunityToolkit.Mvvm", "", "MIT", "https://github.com/CommunityToolkit/dotnet"),
+				new("gif.h", "Charlie Tangora", "Public domain", "https://github.com/charlietangora/gif-h"),
+				new("HarfBuzzSharp", "", "MIT", "https://github.com/mono/SkiaSharp"),
+				new("HQX", "", "LGPL2.1+", "https://github.com/grom358/hqx"),
+				new("SHA-1 in C++", "Volker Grabsch", "Public domain", "https://github.com/vog/sha1"),
 			};
 
 			LibraryList.Sort((a, b) => a.Name.CompareTo(b.Name));
@@ -90,6 +96,12 @@ namespace Mesen.Windows
 				new("FrankenGraphics", "", "Mesen icon", "https://www.patreon.com/frankengraphics"),
 				new("Mighty Mo", "", "Cheat DB", ""),
 				new("Musashi (Karl Stenerud)", "Karl Stenerud", "MIT", "https://github.com/kstenerud/Musashi"),
+				new("Mesen (Sour)", "Sour", "GPL3+", "https://github.com/SourMesen/Mesen2"),
+				new("MesenCE", "", "GPL3+", "https://github.com/nesdev-org/MesenCE"),
+				new("Neko Project II kai (NP2kai)", "AZO", "MIT / BSD", "https://github.com/AZO234/NP2kai"),
+				new("QuuBee (LIO GCIRCLE)", "msonrm", "MIT", "https://github.com/msonrm/quubee"),
+				new("bsnes (SPC7110)", "byuu", "GPL3+", "https://github.com/bsnes-emu/bsnes"),
+				new("FCEUX (CoolBoy)", "", "GPL2+", "https://github.com/TASEmulators/fceux"),
 			};
 			AcknowledgeList.Sort((a, b) => a.Name.CompareTo(b.Name));
 

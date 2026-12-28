@@ -35,7 +35,7 @@ public class DisplayMessageHelper
 				//This allows the message to be visible to the user
 				Dispatcher.UIThread.Post(() => {
 					if(_taskId == counter && !EmuApi.IsRunning()) {
-						MainWindowViewModel.Instance.RecentGames.Visible = true;
+						MainWindowViewModel.Instance.RecentGames.Init(GameScreenMode.RecentGames);
 					}
 				});
 			});

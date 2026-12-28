@@ -33,7 +33,9 @@ namespace Mesen.Utilities
 
 		private int _prevPositionX;
 		private int _prevPositionY;
+		private bool _middleButtonWasDown;
 		private bool _mouseCaptured = false;
+		public bool IsMouseCaptured => _mouseCaptured;
 		private bool _closeMenuPending = false;
 		private DateTime _lastMouseMove = DateTime.Now;
 
@@ -57,31 +59,38 @@ namespace Mesen.Utilities
 		{
 			UpdateMainMenuVisibility();
 
+			if(_mouseCaptured && (MainWindowViewModel.Instance.RecentGames.Visible || !AllowMouseCapture)) {
+				ReleaseMouse();
+			}
+
+			SystemMouseState mouseState = InputApi.GetSystemMouseState(GetRendererHandle());
+			bool middlePressed = mouseState.MiddleButton && !_middleButtonWasDown;
+			_middleButtonWasDown = mouseState.MiddleButton;
+
 			if(MainWindowViewModel.Instance.RecentGames.Visible) {
 				return;
 			}
 
-			SystemMouseState mouseState = InputApi.GetSystemMouseState(GetRendererHandle());
-
-			if((mouseState.LeftButton || _closeMenuPending) && _wnd.IsActive && !IsPointerInMenu() && (EmuApi.IsRunning() || !MainWindowViewModel.Instance.RecentGames.Visible)) {
-				if(_closeMenuPending && !mouseState.LeftButton) {
-					//Close menu when renderer is clicked, after the mouse button is released (while not in the menu)
-					_mainMenu.MainMenu.Close();
-					if(MainWindowViewModel.Instance.AudioPlayer == null) {
-						//Only give renderer focus when the audio player isn't active
-						//Otherwise clicking on the audio player's buttons does nothing
-						_wnd.Renderer.Focus();
-					}
-					_closeMenuPending = false;
-				} else {
-					_closeMenuPending = true;
-				}
-			} else {
-				_closeMenuPending = false;
+			bool isPc98 = MainWindowViewModel.Instance.IsPc98;
+			if(isPc98 && _mouseCaptured && middlePressed) {
+				ReleaseMouse();
+				return;
 			}
 
 			PixelPoint rendererTopLeft = _wnd.Renderer.PointToScreen(new Point());
 			PixelRect rendererScreenRect = new PixelRect(rendererTopLeft, PixelSize.FromSize(_wnd.Renderer.Bounds.Size, LayoutHelper.GetLayoutScale(_wnd) / InputApi.GetPixelScale()));
+			PixelPoint mousePos = new PixelPoint(mouseState.XPosition, mouseState.YPosition);
+
+			// The native backend reports button presses even over menu popups and file dialogs.
+			// Only a click on the renderer should dismiss the menu and take focus.
+			bool overRenderer = (mouseState.LeftButton || _closeMenuPending) && _wnd.IsActive && rendererScreenRect.Contains(mousePos) && !IsPointerInMenu();
+			if(_closeMenuPending && !mouseState.LeftButton && overRenderer) {
+				_mainMenu.MainMenu.Close();
+				if(MainWindowViewModel.Instance.AudioPlayer == null) {
+					_wnd.Renderer.Focus();
+				}
+			}
+			_closeMenuPending = mouseState.LeftButton && overRenderer;
 
 			if(_prevPositionX != mouseState.XPosition || _prevPositionY != mouseState.YPosition) {
 				//Send mouse movement x/y values to core
@@ -92,7 +101,6 @@ namespace Mesen.Utilities
 				_prevPositionY = mouseState.YPosition;
 				_lastMouseMove = DateTime.Now;
 			}
-			PixelPoint mousePos = new PixelPoint(mouseState.XPosition, mouseState.YPosition);
 
 			if(_wnd.IsActive && (_mainMenu.IsPointerOver || _mainMenu.IsKeyboardFocusWithin || _mainMenu.MainMenu.IsOpen)) {
 				//When mouse or keyboard focus is in menu, release mouse and keep arrow cursor
@@ -105,36 +113,34 @@ namespace Mesen.Utilities
 			}
 
 			if(rendererScreenRect.Contains(mousePos)) {
+				bool anyButtonDown = mouseState.LeftButton || mouseState.RightButton || mouseState.MiddleButton || mouseState.Button4 || mouseState.Button5;
+				if(isPc98 ? middlePressed : anyButtonDown) {
+					CaptureMouse();
+				}
+
+				if(isPc98 && !_mouseCaptured) {
+					SetMouseOffScreen();
+					SetMouseCursor(CursorImage.Arrow);
+					return;
+				}
+
 				//Send mouse state to emulation core
 				Point rendererPos = _wnd.Renderer.PointToClient(mousePos) * LayoutHelper.GetLayoutScale(_wnd) / InputApi.GetPixelScale();
 				InputApi.SetMousePosition(rendererPos.X / rendererScreenRect.Width, rendererPos.Y / rendererScreenRect.Height);
 
-				bool buttonPressed = (mouseState.LeftButton || mouseState.RightButton || mouseState.MiddleButton || mouseState.Button4 || mouseState.Button5);
-
 				InputApi.SetKeyState(LeftMouseButtonKeyCode, mouseState.LeftButton);
 				InputApi.SetKeyState(RightMouseButtonKeyCode, mouseState.RightButton);
-				InputApi.SetKeyState(MiddleMouseButtonKeyCode, mouseState.MiddleButton);
+				InputApi.SetKeyState(MiddleMouseButtonKeyCode, !isPc98 && mouseState.MiddleButton);
 				InputApi.SetKeyState(MouseButton4KeyCode, mouseState.Button4);
 				InputApi.SetKeyState(MouseButton5KeyCode, mouseState.Button5);
 
-				if(!_mouseCaptured && AllowMouseCapture && buttonPressed) {
-					//If the mouse button is clicked and mouse isn't captured but can be, turn on mouse capture
-					CaptureMouse();
-				}
-
 				if(_mouseCaptured) {
-					if(AllowMouseCapture) {
-						SetMouseCursor(CursorImage.Hidden);
-						InputApi.SetSystemMousePosition(rendererTopLeft.X + rendererScreenRect.Width / 2, rendererTopLeft.Y + rendererScreenRect.Height / 2);
-						SystemMouseState newState = InputApi.GetSystemMouseState(GetRendererHandle());
-						_prevPositionX = newState.XPosition;
-						_prevPositionY = newState.YPosition;
-					} else {
-						ReleaseMouse();
-					}
-				}
-
-				if(!_mouseCaptured) {
+					SetMouseCursor(CursorImage.Hidden);
+					InputApi.SetSystemMousePosition(rendererTopLeft.X + rendererScreenRect.Width / 2, rendererTopLeft.Y + rendererScreenRect.Height / 2);
+					SystemMouseState newState = InputApi.GetSystemMouseState(GetRendererHandle());
+					_prevPositionX = newState.XPosition;
+					_prevPositionY = newState.YPosition;
+				} else {
 					SetMouseCursor(MouseIcon);
 				}
 			} else {
@@ -197,19 +203,15 @@ namespace Mesen.Utilities
 					return false;
 				}
 
-				bool hasMouseDevice = (
-					InputApi.HasControlDevice(ControllerType.SnesMouse) ||
+				if(MainWindowViewModel.Instance.IsPc98) {
+					return MainWindowViewModel.Instance.Pc98Settings.Mouse;
+				}
+
+				return InputApi.HasControlDevice(ControllerType.SnesMouse) ||
 					InputApi.HasControlDevice(ControllerType.SuborMouse) ||
 					InputApi.HasControlDevice(ControllerType.FamicomArkanoidController) ||
 					InputApi.HasControlDevice(ControllerType.NesArkanoidController) ||
-					InputApi.HasControlDevice(ControllerType.HoriTrack)
-				);
-
-				if(hasMouseDevice) {
-					return true;
-				}
-
-				return false;
+					InputApi.HasControlDevice(ControllerType.HoriTrack);
 			}
 		}
 
@@ -254,7 +256,8 @@ namespace Mesen.Utilities
 				PixelRect rendererScreenRect = new PixelRect(topLeft, PixelSize.FromSize(_wnd.Renderer.Bounds.Size, LayoutHelper.GetLayoutScale(_wnd)));
 
 				if(InputApi.CaptureMouse(topLeft.X, topLeft.Y, rendererScreenRect.Width, rendererScreenRect.Height, GetRendererHandle())) {
-					DisplayMessageHelper.DisplayMessage("Input", ResourceHelper.GetMessage("MouseModeEnabled"));
+					string message = MainWindowViewModel.Instance.IsPc98 ? "Pc98MouseCaptured" : "MouseModeEnabled";
+					DisplayMessageHelper.DisplayMessage("Input", ResourceHelper.GetMessage(message));
 					_mouseCaptured = true;
 				}
 			}
@@ -265,6 +268,10 @@ namespace Mesen.Utilities
 			if(_mouseCaptured) {
 				_mouseCaptured = false;
 				InputApi.ReleaseMouse();
+				if(MainWindowViewModel.Instance.IsPc98) {
+					SetMouseOffScreen();
+					SetMouseCursor(CursorImage.Arrow);
+				}
 			}
 		}
 
@@ -275,6 +282,7 @@ namespace Mesen.Utilities
 
 		public void Dispose()
 		{
+			ReleaseMouse();
 			if(_timer is DispatcherTimer timer) {
 				timer.Tick -= TmrProcessMouse;
 				timer.Stop();

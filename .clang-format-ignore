@@ -1,3 +1,5 @@
+Core/Pc98/Hardware/**
+Utilities/Math/SoftFloat/**
 Windows/DirectXTK/*
 Lua/*
 SevenZip/*

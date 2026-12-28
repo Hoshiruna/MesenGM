@@ -61,23 +61,13 @@ namespace Mesen.Debugger.ViewModels
 				prevStart = Breakpoint.StartAddress;
 			}));
 
-			AddDisposable(Breakpoint.ObserveProp(nameof(Breakpoint.MemoryType), () => {
-				CanExec = Breakpoint.MemoryType.SupportsExecBreakpoints();
-
-				int maxAddress = DebugApi.GetMemorySize(Breakpoint.MemoryType) - 1;
-				if(maxAddress <= 0) {
-					MaxAddress = "(unavailable)";
-				} else {
-					MaxAddress = "(Max: $" + maxAddress.ToString("X4") + ")";
-				}
-			}));
-
 			AddDisposable(Breakpoint.ObserveProp(nameof(Breakpoint.Condition), () => {
 				if(!string.IsNullOrWhiteSpace(Breakpoint.Condition)) {
 					EvalResultType resultType;
 					DebugApi.EvaluateExpression(Breakpoint.Condition.Replace(Environment.NewLine, " "), Breakpoint.CpuType, out resultType, false);
 					if(resultType == EvalResultType.Invalid) {
 						IsConditionValid = false;
+						OkEnabled = false;
 						return;
 					}
 				}
@@ -99,16 +89,13 @@ namespace Mesen.Debugger.ViewModels
 
 		private void UpdateButtonState()
 		{
-			bool enabled = true;
-			if(Breakpoint.Type == BreakpointTypeFlags.None || !IsConditionValid) {
-				enabled = false;
-			} else {
-				int maxAddress = DebugApi.GetMemorySize(Breakpoint.MemoryType) - 1;
-				if(Breakpoint.StartAddress > maxAddress || Breakpoint.EndAddress > maxAddress || Breakpoint.StartAddress > Breakpoint.EndAddress) {
-					enabled = false;
-				}
-			}
-			OkEnabled = enabled;
+			CanExec = Breakpoint.MemoryType.SupportsExecBreakpoints();
+			// i386 instruction addresses are linear. Data breakpoints use the mapped physical memory.
+			bool linear = Breakpoint.MemoryType == MemoryType.Pc98Memory && Breakpoint.Type == BreakpointTypeFlags.Execute;
+			long maxAddress = linear ? UInt32.MaxValue : DebugApi.GetMemorySize(Breakpoint.MemoryType) - 1L;
+			MaxAddress = maxAddress <= 0 ? "(unavailable)" : $"(Max: ${maxAddress:X4})";
+			bool validRange = Breakpoint.StartAddress <= Breakpoint.EndAddress && Breakpoint.EndAddress <= maxAddress;
+			OkEnabled = Breakpoint.Type != BreakpointTypeFlags.None && IsConditionValid && validRange;
 		}
 	}
 }

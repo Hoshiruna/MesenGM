@@ -132,7 +132,7 @@ bool ShortcutKeyHandler::IsShortcutAllowed(EmulatorShortcut shortcut, uint32_t s
 		case EmulatorShortcut::Rewind:
 		case EmulatorShortcut::RewindTenSecs:
 		case EmulatorShortcut::RewindOneMin:
-			return isRunning && _emu->SupportsSaveStates() && !isNetplayClient && !isMovieRecording;
+			return isRunning && _emu->SupportsRewind() && !isNetplayClient && !isMovieRecording;
 
 		case EmulatorShortcut::IncreaseSpeed:
 		case EmulatorShortcut::DecreaseSpeed:
@@ -158,7 +158,7 @@ bool ShortcutKeyHandler::IsShortcutAllowed(EmulatorShortcut shortcut, uint32_t s
 			return isRunning;
 
 		case EmulatorShortcut::ToggleCheats:
-			return (!isRunning || _emu->GetConsoleType() != ConsoleType::N64) && !isNetplayClient && !isMovieActive;
+			return (!isRunning || (_emu->GetConsoleType() != ConsoleType::N64 && _emu->GetConsoleType() != ConsoleType::Pc98)) && !isNetplayClient && !isMovieActive;
 
 		case EmulatorShortcut::SelectSaveSlot1:
 		case EmulatorShortcut::SelectSaveSlot2:

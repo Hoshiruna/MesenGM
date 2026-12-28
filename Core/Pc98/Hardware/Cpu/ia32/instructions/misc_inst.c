@@ -1,0 +1,422 @@
+/*
+ * Copyright (c) 2002-2003 NONAKA Kimihiro
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS OR
+ * IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
+ * OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+ * IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT,
+ * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
+ * NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+ * DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+ * THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+ * THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+#include <compiler.h>
+#include <ia32/cpu.h>
+#include "ia32/ia32.mcr"
+
+#include "misc_inst.h"
+#include "ia32/inst_table.h"
+
+#include <pccore.h>
+
+#ifdef USE_SSE2
+#include "ia32/instructions/sse2/sse2.h"
+#endif
+
+void
+LEA_GwM(void)
+{
+	UINT16 *out;
+	UINT32 op, dst;
+
+	GET_MODRM_PCBYTE(op);
+	if (op < 0xc0) {
+		CPU_WORKCLOCK(2);
+		out = CPU_REG16_B53(op);
+		dst = calc_ea_dst(op);
+		*out = (UINT16)dst;
+		return;
+	}
+	EXCEPTION(UD_EXCEPTION, 0);
+}
+
+void
+LEA_GdM(void)
+{
+	UINT32 *out;
+	UINT32 op, dst;
+
+	GET_MODRM_PCBYTE(op);
+	if (op < 0xc0) {
+		CPU_WORKCLOCK(2);
+		out = CPU_REG32_B53(op);
+		dst = calc_ea_dst(op);
+		*out = dst;
+		return;
+	}
+	EXCEPTION(UD_EXCEPTION, 0);
+}
+
+void
+_NOP(void)
+{
+#if defined(SUPPORT_IA32_HAXM) && defined(USE_CUSTOM_HOOKINST)
+	if (bioshookinfo.hookinst != 0x90) {
+		return;
+	}
+#endif
+
+	/*
+	 * In real mode/VM86 the NOP hook is only used by the option Sound BIOS
+	 * area and the main BIOS area.  Avoid calling ia32_bioscall() for every
+	 * ordinary NOP executed by guest software.
+	 *
+	 * Protected mode is intentionally left on the legacy path because the
+	 * same NOP hook is also used by the PCI BIOS32 entry point.
+	 */
+	if (!CPU_STAT_PM || CPU_STAT_VM86) {
+		UINT32 adrs;
+
+		adrs = CPU_PREV_EIP + (CPU_CS << 4);
+		if (((adrs >= 0xc8000) && (adrs < 0xd8000)) ||
+			((adrs >= 0xf8000) && (adrs < 0x100000))) {
+			ia32_bioscall();
+		}
+	}
+	else {
+#ifdef SUPPORT_PCI
+		ia32_bioscall();
+#endif
+	}
+}
+
+void
+UD2(void)
+{
+
+	EXCEPTION(UD_EXCEPTION, 0);
+}
+
+void
+XLAT(void)
+{
+
+	CPU_WORKCLOCK(5);
+	CPU_INST_SEGREG_INDEX = DS_FIX;
+	if (!CPU_INST_AS32) {
+		CPU_AL = cpu_vmemoryread(CPU_INST_SEGREG_INDEX, CPU_BX + CPU_AL);
+	} else {
+		CPU_AL = cpu_vmemoryread(CPU_INST_SEGREG_INDEX, CPU_EBX + CPU_AL);
+	}
+}
+
+void
+_CPUID(void)
+{
+	switch (CPU_EAX) {
+	case 0:
+		CPU_EAX = 1;
+		CPU_EBX = LOADINTELDWORD(((UINT8*)(pc98->cpu->id.cpu_vendor+0)));
+		CPU_EDX = LOADINTELDWORD(((UINT8*)(pc98->cpu->id.cpu_vendor+4)));
+		CPU_ECX = LOADINTELDWORD(((UINT8*)(pc98->cpu->id.cpu_vendor+8)));
+		break;
+
+	case 1:
+		CPU_EAX = (((pc98->cpu->id.cpu_family >> 4) & 0xff) << 20) | (((pc98->cpu->id.cpu_model >> 4) & 0xf) << 16) | 
+			((pc98->cpu->id.cpu_family & 0xf) << 8) | ((pc98->cpu->id.cpu_model & 0xf) << 4) | (pc98->cpu->id.cpu_stepping & 0xf);
+		CPU_EBX = pc98->cpu->id.cpu_brandid;
+		if (pc98->cpu->id.cpu_feature & CPU_FEATURE_CLFSH)
+		{
+			CPU_EBX |= (8) << 8; // キャッシュラインサイズ
+		}
+		CPU_ECX = pc98->cpu->id.cpu_feature_ecx & CPU_FEATURES_ECX_ALL;
+		CPU_EDX = pc98->cpu->id.cpu_feature & CPU_FEATURES_ALL;
+		break;
+
+	case 2:
+		if(pc98->cpu->id.cpu_family >= 6){
+			CPU_EAX = 0x1;
+			CPU_EBX = 0;
+			CPU_ECX = 0;
+			CPU_EDX = 0x43; // 512KB L2 Cache のふり
+		}else{
+			CPU_EAX = 0;
+			CPU_EBX = 0;
+			CPU_ECX = 0;
+			CPU_EDX = 0;
+		}
+		break;
+		
+	case 0x80000000:
+		CPU_EAX = 0x80000004;
+		if(strncmp(pc98->cpu->id.cpu_vendor, CPU_VENDOR_AMD, 12)==0){ // AMD判定
+			CPU_EBX = LOADINTELDWORD(((UINT8*)(pc98->cpu->id.cpu_vendor+0)));
+			CPU_EDX = LOADINTELDWORD(((UINT8*)(pc98->cpu->id.cpu_vendor+4)));
+			CPU_ECX = LOADINTELDWORD(((UINT8*)(pc98->cpu->id.cpu_vendor+8)));
+		}else{
+			CPU_EBX = 0;
+			CPU_ECX = 0;
+			CPU_EDX = 0;
+		}
+		break;
+
+	case 0x80000001:
+		if (strncmp(pc98->cpu->id.cpu_vendor, CPU_VENDOR_AMD, 12) == 0)
+		{ // AMD判定
+			if (pc98->cpu->id.cpu_family >= 6 || (pc98->cpu->id.cpu_family == 5 && pc98->cpu->id.cpu_model >= 6))
+			{
+				CPU_EAX = ((pc98->cpu->id.cpu_family + 1) << 8) | (pc98->cpu->id.cpu_model << 4) | pc98->cpu->id.cpu_stepping;
+			}
+			else
+			{
+				CPU_EAX = (pc98->cpu->id.cpu_family << 8) | (pc98->cpu->id.cpu_model << 4) | pc98->cpu->id.cpu_stepping;
+			}
+		}else{
+			CPU_EAX = 0;
+		}
+		CPU_EBX = 0;
+		CPU_ECX = pc98->cpu->id.cpu_feature_ex_ecx & CPU_FEATURES_EX_ECX_ALL;
+		CPU_EDX = pc98->cpu->id.cpu_feature_ex & CPU_FEATURES_EX_ALL;
+		break;
+		
+	case 0x80000002:
+	case 0x80000003:
+	case 0x80000004:
+		{
+			UINT32 clkMHz;
+			char cpu_brandstringbuf[64] = {0};
+			int stroffset = (CPU_EAX - 0x80000002) * 16;
+			clkMHz = pc98->system->timing.realclock/1000/1000;
+			sprintf(cpu_brandstringbuf, "%s%u MHz", pc98->cpu->id.cpu_brandstring, clkMHz);
+			CPU_EAX = LOADINTELDWORD(((UINT8*)(cpu_brandstringbuf + stroffset + 0)));
+			CPU_EBX = LOADINTELDWORD(((UINT8*)(cpu_brandstringbuf + stroffset + 4)));
+			CPU_ECX = LOADINTELDWORD(((UINT8*)(cpu_brandstringbuf + stroffset + 8)));
+			CPU_EDX = LOADINTELDWORD(((UINT8*)(cpu_brandstringbuf + stroffset + 12)));
+		}
+
+		break;
+	}
+}
+
+/* undoc 8086 */
+void
+SALC(void)
+{
+
+	CPU_WORKCLOCK(2);
+	CPU_AL = (CPU_FLAGL & C_FLAG) ? 0xff : 0;
+}
+
+/* undoc 286 */
+void
+LOADALL286(void)
+{
+
+	ia32_panic("LOADALL286: not implemented yet.");
+}
+
+/* undoc 386 */
+void
+LOADALL(void)
+{
+
+	ia32_panic("LOADALL: not implemented yet.");
+}
+
+void
+OpSize(void)
+{
+
+	CPU_INST_OP32 = !CPU_STATSAVE.cpu_inst_default.op_32;
+}
+
+void
+AddrSize(void)
+{
+
+	CPU_INST_AS32 = !CPU_STATSAVE.cpu_inst_default.as_32;
+}
+
+void
+_2byte_ESC16(void)
+{
+	UINT32 op;
+
+	GET_MODRM_PCBYTE(op);
+#ifdef USE_SSE
+	if(insttable_2byte660F_32[op] && CPU_INST_OP32 == !CPU_STATSAVE.cpu_inst_default.op_32){
+		(*insttable_2byte660F_32[op])();
+	}else if(insttable_2byteF20F_32[op] && CPU_INST_REPUSE == 0xf2){
+		(*insttable_2byteF20F_32[op])();
+	}else if(insttable_2byteF30F_32[op] && CPU_INST_REPUSE == 0xf3){
+		(*insttable_2byteF30F_32[op])();
+	}else{
+		(*pc98->cpu->extended[0][op])();
+	}
+#else
+	(*pc98->cpu->extended[0][op])();
+#endif
+}
+
+void
+_2byte_ESC32(void)
+{
+	UINT32 op;
+
+	GET_MODRM_PCBYTE(op);
+#ifdef USE_SSE
+	if(insttable_2byte660F_32[op] && CPU_INST_OP32 == !CPU_STATSAVE.cpu_inst_default.op_32){
+		(*insttable_2byte660F_32[op])();
+	}else if(insttable_2byteF20F_32[op] && CPU_INST_REPUSE == 0xf2){
+		(*insttable_2byteF20F_32[op])();
+	}else if(insttable_2byteF30F_32[op] && CPU_INST_REPUSE == 0xf3){
+		(*insttable_2byteF30F_32[op])();
+	}else{
+		(*pc98->cpu->extended[1][op])();
+	}
+#else
+	(*pc98->cpu->extended[1][op])();
+#endif
+}
+
+void
+_3byte_38ESC(void)
+{
+	UINT32 op;
+
+#ifdef USE_SSSE3
+	if(!(pc98->cpu->id.cpu_feature_ecx & CPU_FEATURE_ECX_SSSE3)){
+		EXCEPTION(UD_EXCEPTION, 0);
+	} else {
+		GET_MODRM_PCBYTE(op);
+		if(insttable_3byte660F38_32[op] && CPU_INST_OP32 == !CPU_STATSAVE.cpu_inst_default.op_32){
+			(*insttable_3byte660F38_32[op])();
+			return;
+		}else if(insttable_3byteF20F38_32[op] && CPU_INST_REPUSE == 0xf2){
+			(*insttable_3byteF20F38_32[op])();
+			return;
+		}else if(insttable_2byte0F38_32[op]){
+			(*insttable_2byte0F38_32[op])();
+			return;
+		}else{
+			EXCEPTION(UD_EXCEPTION, 0);
+		}
+	}
+#else
+	EXCEPTION(UD_EXCEPTION, 0);
+#endif
+}
+
+void
+_3byte_38ESC_16(void)
+{
+	UINT32 op;
+
+#ifdef USE_SSSE3
+	if(!(pc98->cpu->id.cpu_feature_ecx & CPU_FEATURE_ECX_SSSE3)){
+		EXCEPTION(UD_EXCEPTION, 0);
+	} else {
+		GET_MODRM_PCBYTE(op);
+		if(insttable_3byte660F38_32[op] && CPU_INST_OP32 == !CPU_STATSAVE.cpu_inst_default.op_32){
+			(*insttable_3byte660F38_32[op])();
+			return;
+		}else if(insttable_3byteF20F38_16[op] && CPU_INST_REPUSE == 0xf2){
+			(*insttable_3byteF20F38_16[op])();
+			return;
+		}else if(insttable_2byte0F38_32[op]){
+			(*insttable_2byte0F38_32[op])();
+			return;
+		}else{
+			EXCEPTION(UD_EXCEPTION, 0);
+		}
+	}
+#else
+	EXCEPTION(UD_EXCEPTION, 0);
+#endif
+}
+
+void
+_3byte_3AESC(void)
+{
+	UINT32 op;
+
+#ifdef USE_SSSE3
+	if(!(pc98->cpu->id.cpu_feature_ecx & CPU_FEATURE_ECX_SSSE3)){
+		EXCEPTION(UD_EXCEPTION, 0);
+	} else {
+		GET_MODRM_PCBYTE(op);
+		if(insttable_3byte660F3A_32[op] && CPU_INST_OP32 == !CPU_STATSAVE.cpu_inst_default.op_32){
+			(*insttable_3byte660F3A_32[op])();
+			return;
+		}else if(insttable_2byte0F3A_32[op]){
+			(*insttable_2byte0F3A_32[op])();
+			return;
+		}else{
+			EXCEPTION(UD_EXCEPTION, 0);
+		}
+	}
+#else
+	EXCEPTION(UD_EXCEPTION, 0);
+#endif
+}
+
+void
+Prefix_ES(void)
+{
+
+	CPU_INST_SEGUSE = 1;
+	CPU_INST_SEGREG_INDEX = CPU_ES_INDEX;
+}
+
+void
+Prefix_CS(void)
+{
+
+	CPU_INST_SEGUSE = 1;
+	CPU_INST_SEGREG_INDEX = CPU_CS_INDEX;
+}
+
+void
+Prefix_SS(void)
+{
+
+	CPU_INST_SEGUSE = 1;
+	CPU_INST_SEGREG_INDEX = CPU_SS_INDEX;
+}
+
+void
+Prefix_DS(void)
+{
+
+	CPU_INST_SEGUSE = 1;
+	CPU_INST_SEGREG_INDEX = CPU_DS_INDEX;
+}
+
+void
+Prefix_FS(void)
+{
+
+	CPU_INST_SEGUSE = 1;
+	CPU_INST_SEGREG_INDEX = CPU_FS_INDEX;
+}
+
+void
+Prefix_GS(void)
+{
+
+	CPU_INST_SEGUSE = 1;
+	CPU_INST_SEGREG_INDEX = CPU_GS_INDEX;
+}

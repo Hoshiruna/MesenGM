@@ -39,6 +39,10 @@
 		</Panel>
 		
 		<ContentControl Name="AudioPlayer" DockPanel.Dock="Bottom" Content="{Binding AudioPlayer}" />
+		<Border DockPanel.Dock="Bottom" Height="{Binding Pc98StatusHeight}" ClipToBounds="True" Background="{DynamicResource MesenMenuBackground}">
+			<TextBlock Margin="8,0" VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis"
+				Text="{Binding Pc98Status}" ToolTip.Tip="{Binding Pc98StatusTip}" />
+		</Border>
 
 		<Panel Name="RendererPanel" Background="Black" Focusable="True">
 			<ContentControl Background="#181818" Content="{Binding RecentGames}" IsVisible="{Binding RecentGames.Visible}" />

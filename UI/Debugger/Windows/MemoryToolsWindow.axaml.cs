@@ -608,7 +608,9 @@ namespace Mesen.Debugger.Windows
 					}
 
 					bool result = await BreakpointEditWindow.EditBreakpointAsync(bp, this);
-					if(result && DebugWindowManager.GetDebugWindow<DebuggerWindow>(x => x.CpuType == cpuType) == null) {
+					if(result && cpuType == CpuType.I386) {
+						DebugWindowManager.GetOrOpenDebugWindow(() => new Pc98DebuggerWindow());
+					} else if(result && DebugWindowManager.GetDebugWindow<DebuggerWindow>(x => x.CpuType == cpuType) == null) {
 						DebuggerWindow.GetOrOpenWindow(cpuType);
 					}
 				}

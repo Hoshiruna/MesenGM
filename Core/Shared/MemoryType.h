@@ -102,6 +102,13 @@ enum class MemoryType
 	WsInternalEeprom,
 	WsPort,
 
+	Pc98Memory,
+	Pc98Port,
+	Pc98VideoRam,
+	Pc98Font,
+	Pc98Palette,
+	Pc98Bios,
+
 	None,
 
 	GenesisM68KRam,

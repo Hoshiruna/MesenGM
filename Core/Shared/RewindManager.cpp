@@ -17,6 +17,9 @@ RewindManager::RewindManager(Emulator* emu)
 
 RewindManager::~RewindManager()
 {
+	if(_compression.valid()) {
+		_compression.wait();
+	}
 	_settings->ClearFlag(EmulationFlags::MaximumSpeed);
 	_settings->ClearFlag(EmulationFlags::Rewind);
 	_emu->UnregisterInputProvider(this);
@@ -26,7 +29,7 @@ RewindManager::~RewindManager()
 void RewindManager::InitHistory()
 {
 	Reset();
-	if(!_emu->SupportsSaveStates()) {
+	if(!_emu->SupportsRewind()) {
 		return;
 	}
 	_emu->RegisterInputProvider(this);
@@ -45,7 +48,12 @@ void RewindManager::Reset()
 
 void RewindManager::ClearBuffer()
 {
+	if(_compression.valid()) {
+		_compression.get();
+	}
+	vector<uint8_t>().swap(_snapshotBuffer);
 	_hasHistory = false;
+	_historyFailed = false;
 	_history.clear();
 	_historyBackup.clear();
 	_framesToFastForward = 0;
@@ -58,13 +66,27 @@ void RewindManager::ClearBuffer()
 	_currentHistory = {};
 }
 
+void RewindManager::SuspendHistory()
+{
+	// A successful state load can restart capture with the same input recorder.
+	if(IsRewinding()) {
+		_settings->ClearFlag(EmulationFlags::MaximumSpeed);
+		_settings->ClearFlag(EmulationFlags::Rewind);
+	}
+	ClearBuffer();
+	_historyFailed = true;
+}
+
 void RewindManager::ProcessNotification(ConsoleNotificationType type, void* parameter)
 {
-	if(_emu->IsRunAheadFrame() || !_emu->SupportsSaveStates()) {
+	if(!_emu->SupportsRewind() || _emu->IsRunAheadFrame()) {
 		return;
 	}
 
 	if(type == ConsoleNotificationType::PpuFrameDone) {
+		if(_historyFailed && _settings->GetPreferences().RewindBufferSize > 0) {
+			return;
+		}
 		_hasHistory = _history.size() >= 2;
 		if(_settings->GetPreferences().RewindBufferSize > 0) {
 			switch(_rewindState) {
@@ -122,8 +144,31 @@ RewindStats RewindManager::GetStats()
 	return stats;
 }
 
+bool RewindManager::CompressSnapshot()
+{
+	// The worker only touches snapshot bytes. Input logs and frame counts stay on the emulation thread.
+	try {
+		_currentHistory.CompressState(_snapshotBuffer, _history);
+		return _currentHistory.GetStateSize() != 0;
+	} catch(const std::bad_alloc&) {
+		return false;
+	}
+}
+
+bool RewindManager::FinishCompression()
+{
+	if(_compression.valid() && !_compression.get()) {
+		SuspendHistory();
+		return false;
+	}
+	return true;
+}
+
 void RewindManager::AddHistoryBlock()
 {
+	if(!FinishCompression()) {
+		return;
+	}
 	uint32_t maxHistorySize = _settings->GetPreferences().RewindBufferSize;
 	if(maxHistorySize > 0) {
 		uint32_t memoryUsage = 0;
@@ -143,14 +188,36 @@ void RewindManager::AddHistoryBlock()
 			}
 		}
 
-		if(_currentHistory.FrameCount > 0) {
-			_history.push_back(_currentHistory);
+		// Trimming a long block can also remove the base of the current delta.
+		if(_currentHistory.FrameCount > 0 && _currentHistory.GetStateSize() && (_currentHistory.IsFullState || !_history.empty())) {
+			_history.push_back(std::move(_currentHistory));
 		} else if(_currentHistory.EndOfSegment && !_history.empty()) {
 			//The current block is empty and gets discarded, keep its end of segment marker on the previous block
 			_history.back().EndOfSegment = true;
 		}
 		_currentHistory = RewindData();
-		_currentHistory.SaveState(_emu, _history);
+		if(!_emu->SerializeRewindState(_snapshotBuffer)) {
+			SuspendHistory();
+			return;
+		}
+		_historyFailed = false;
+
+		// PC-98 includes extended RAM in every block. Allow at most one pending
+		// compression and join it before moving or reading any snapshot data.
+		if(_emu->GetConsoleType() == ConsoleType::Pc98) {
+			try {
+				_compression = std::async(std::launch::async, &RewindManager::CompressSnapshot, this);
+				return;
+			} catch(const std::system_error&) {
+				// Fall back to synchronous compression if a worker cannot start.
+			} catch(const std::bad_alloc&) {
+				SuspendHistory();
+				return;
+			}
+		}
+		if(!CompressSnapshot()) {
+			SuspendHistory();
+		}
 	}
 }
 
@@ -172,7 +239,10 @@ void RewindManager::PopHistory()
 		}
 
 		_historyBackup.push_front(_currentHistory);
-		_currentHistory.LoadState(_emu, _history, -1, false);
+		if(!_currentHistory.LoadState(_emu, _history, -1, false)) {
+			SuspendHistory();
+			return;
+		}
 
 		if(!_audioHistoryBuilder.empty()) {
 			_audioHistory.insert(_audioHistory.begin(), _audioHistoryBuilder.begin(), _audioHistoryBuilder.end());
@@ -183,7 +253,7 @@ void RewindManager::PopHistory()
 
 void RewindManager::Start(bool forDebugger)
 {
-	if(_rewindState == RewindState::Stopped && _settings->GetPreferences().RewindBufferSize > 0) {
+	if(_emu->SupportsRewind() && _rewindState == RewindState::Stopped && _settings->GetPreferences().RewindBufferSize > 0) {
 		if(forDebugger) {
 			InternalStart(forDebugger);
 		} else {
@@ -195,7 +265,7 @@ void RewindManager::Start(bool forDebugger)
 
 void RewindManager::InternalStart(bool forDebugger)
 {
-	if(_history.empty() && _currentHistory.FrameCount <= 0 && !forDebugger) {
+	if(!FinishCompression() || !_currentHistory.GetStateSize() || (_history.empty() && _currentHistory.FrameCount <= 0 && !forDebugger)) {
 		//No data in history, can't rewind
 		return;
 	}
@@ -208,6 +278,9 @@ void RewindManager::InternalStart(bool forDebugger)
 	_historyBackup.clear();
 
 	PopHistory();
+	if(!IsRewinding()) {
+		return;
+	}
 	_emu->GetSoundMixer()->StopAudio(true);
 	_settings->SetFlag(EmulationFlags::MaximumSpeed);
 	_settings->SetFlag(EmulationFlags::Rewind);
@@ -292,7 +365,10 @@ void RewindManager::Stop()
 		//This is now the end of the rewind history, shouldn't count as the end of a segment anymore, even if it did before.
 		_currentHistory.EndOfSegment = false;
 
-		_currentHistory.LoadState(_emu, _history);
+		if(!_currentHistory.LoadState(_emu, _history)) {
+			SuspendHistory();
+			return;
+		}
 		_isLastFastForwardFrame = _framesToFastForward == 1;
 		if(_framesToFastForward > 0) {
 			_rewindState = RewindState::Stopping;
@@ -435,7 +511,7 @@ bool RewindManager::ProcessAudio(int16_t* soundBuffer, uint32_t sampleCount)
 
 void RewindManager::RecordInput(vector<shared_ptr<BaseControlDevice>> devices)
 {
-	if(_settings->GetPreferences().RewindBufferSize > 0 && _rewindState == RewindState::Stopped) {
+	if(_settings->GetPreferences().RewindBufferSize > 0 && _rewindState == RewindState::Stopped && (_compression.valid() || _currentHistory.GetStateSize())) {
 		for(shared_ptr<BaseControlDevice>& device : devices) {
 			_currentHistory.InputLogs[device->GetPort()].push_back(device->GetRawState());
 		}
@@ -485,10 +561,12 @@ bool RewindManager::IsStepBack()
 
 void RewindManager::RewindSeconds(uint32_t seconds)
 {
-	if(_rewindState == RewindState::Stopped) {
-		uint32_t removeCount = (seconds * _emu->GetFps() / RewindManager::BufferSize) + 1;
+	if(_emu->SupportsRewind() && _rewindState == RewindState::Stopped) {
 		auto lock = _emu->AcquireLock();
-
+		if(!FinishCompression() || !_currentHistory.GetStateSize()) {
+			return;
+		}
+		uint32_t removeCount = static_cast<uint32_t>(seconds * _emu->GetFps() / RewindManager::BufferSize) + 1;
 		for(uint32_t i = 0; i < removeCount; i++) {
 			if(!_history.empty()) {
 				_currentHistory = _history.back();
@@ -501,13 +579,20 @@ void RewindManager::RewindSeconds(uint32_t seconds)
 		_currentHistory.ResetToStart();
 
 		_ignoreStateLoaded = true;
-		_currentHistory.LoadState(_emu, _history);
+		bool loaded = _currentHistory.LoadState(_emu, _history);
 		_ignoreStateLoaded = false;
+		if(!loaded) {
+			SuspendHistory();
+		}
 	}
 }
 
 void RewindManager::UndoRecordedProgress(uint32_t frameCount, uint32_t pollCount)
 {
+	if(!FinishCompression()) {
+		return;
+	}
+
 	//Remove the specified number of frames & input data from the rewind history
 	//This is used by step back to avoid breaking the rewind history's state when
 	//loading a state from the step back cache.
@@ -548,6 +633,9 @@ bool RewindManager::HasHistory()
 
 deque<RewindData> RewindManager::GetHistory()
 {
+	if(!FinishCompression()) {
+		return {};
+	}
 	deque<RewindData> history = _history;
 	history.push_back(_currentHistory);
 	return history;

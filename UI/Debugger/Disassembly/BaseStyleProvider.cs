@@ -15,7 +15,7 @@ namespace Mesen.Debugger.Disassembly
 	public class BaseStyleProvider : ILineStyleProvider
 	{
 		public int AddressSize { get; }
-		public int ByteCodeStringLength { get; }
+		public int ByteCodeStringLength { get; protected set; }
 		public CpuType CpuType { get; }
 
 		public BaseStyleProvider(CpuType cpuType)

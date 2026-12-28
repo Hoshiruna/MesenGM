@@ -202,6 +202,19 @@ enum EvalValues : int64_t
 	RegBP,
 	RegIP,
 
+	RegEAX,
+	RegEBX,
+	RegECX,
+	RegEDX,
+	RegESI,
+	RegEDI,
+	RegESP,
+	RegEBP,
+	RegEIP,
+	RegFS,
+	RegGS,
+	RegEFLAGS,
+	RegCR0,
 	FirstLabelIndex,
 };
 
@@ -286,6 +299,8 @@ private:
 	unordered_map<string, int64_t>& GetGbaTokens();
 	int64_t GetGbaTokenValue(int64_t token, EvalResultType& resultType);
 
+	unordered_map<string, int64_t>& GetPc98Tokens();
+	int64_t GetPc98TokenValue(int64_t token);
 	unordered_map<string, int64_t>& GetWsTokens();
 	int64_t GetWsTokenValue(int64_t token, EvalResultType& resultType);
 

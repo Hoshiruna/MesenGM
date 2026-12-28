@@ -29,8 +29,8 @@ public:
 
 	void MixAudio(int16_t* out, uint32_t sampleCount, uint64_t frameStart, uint32_t clockCount);
 
+	uint8_t ReadStatus(uint8_t port, uint64_t masterClock);
 	//Ports 0 and 2 select a register. Ports 1 and 3 write data.
-	uint8_t ReadStatus(uint64_t masterClock);
 	void Write(uint8_t port, uint8_t data, uint64_t masterClock);
 
 	void Serialize(Serializer& s) override;
@@ -202,6 +202,8 @@ private:
 
 	uint64_t _prevMasterClock = 0;
 	uint64_t _busyUntil = 0;
+	uint64_t _statusLatchUntil = 0;
+	uint8_t _statusLatch = 0;
 
 	//The output stage uses a 20 Hz high-pass and a 2840 Hz low-pass.
 	struct OnePoleFilter
@@ -225,6 +227,8 @@ private:
 	static constexpr uint32_t MasterClocksPerSample = 144 * GenesisM68kClockDivider;
 	//A data write sets busy for 32 internal cycles, each six YM input clocks.
 	static constexpr uint32_t BusyMasterClocks = 32 * 6 * GenesisM68kClockDivider;
+	//Approximate discrete YM2612 status hold time, in master clocks (Nuked-OPN2).
+	static constexpr uint32_t StatusHoldMasterClocks = 300000 * 6 * GenesisM68kClockDivider;
 
 	//Internal: produce one stereo sample (ares YM2612::clock).
 	void ClockOnce();
