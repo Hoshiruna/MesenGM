@@ -137,11 +137,23 @@ endif
 
 CORESRC := $(filter-out Core/N64/%,$(shell find Core -name '*.cpp'))
 COREOBJ := $(CORESRC:.cpp=.o)
+.DEFAULT_GOAL := all
+PC98HW := Core/Pc98/Hardware
+PC98SRC := $(shell find $(PC98HW) Core/Pc98/System -name '*.c' -o -name '*.cpp')
+PC98OBJ := $(addsuffix .o,$(basename $(PC98SRC)))
+PC98INC := -ICore/Pc98/System -I$(PC98HW) -I$(PC98HW)/Host -I$(PC98HW)/Cpu -I$(PC98HW)/Cpu/ia32 -IUtilities
+$(PC98OBJ): CFLAGS := $(filter-out -Werror,$(CFLAGS)) -std=gnu11 $(PC98INC) -fno-strict-aliasing
+$(PC98OBJ): CXXFLAGS := -fPIC -std=c++17 $(filter-out -Werror,$(MESENFLAGS)) $(PC98INC) -fno-strict-aliasing
+$(PC98OBJ): Core/Pc98/System/compiler.h
+
+CORESRC := $(shell find Core -name '*.cpp')
+COREOBJ := $(sort $(CORESRC:.cpp=.o) $(PC98OBJ))
 
 # These libraries are built with the N64 core on Windows x64.
 N64LIBS := Utilities/sljit/% Utilities/Video/Granite/% Utilities/Video/volk/% Utilities/Video/Vulkan-Headers/%
 UTILSRC := $(filter-out $(N64LIBS),$(shell find Utilities -name '*.cpp' -o -name '*.c'))
 UTILOBJ := $(addsuffix .o,$(basename $(UTILSRC)))
+$(filter Utilities/Math/SoftFloat/%,$(UTILOBJ)): CFLAGS := $(filter-out -Werror,$(CFLAGS)) -std=gnu11 -fno-strict-aliasing
 
 SDLSRC := $(shell find Sdl -name '*.cpp')
 SDLOBJ := $(SDLSRC:.cpp=.o)

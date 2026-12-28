@@ -571,6 +571,7 @@ namespace Mesen.Interop
 				CpuType.Sms => state is SmsCpuState,
 				CpuType.Gba => state is GbaCpuState,
 				CpuType.Ws => state is WsCpuState,
+				CpuType.I386 => state is Pc98CpuState,
 				_ => false
 			};
 		}
@@ -699,6 +700,13 @@ namespace Mesen.Interop
 		WsBootRom,
 		WsInternalEeprom,
 		WsPort,
+
+		Pc98Memory,
+		Pc98Port,
+		Pc98VideoRam,
+		Pc98Font,
+		Pc98Palette,
+		Pc98Bios,
 
 		None,
 
@@ -1582,7 +1590,8 @@ namespace Mesen.Interop
 		Ws,
 		GenesisM68K,
 		GenesisZ80,
-		Vr4300
+		Vr4300,
+		I386
 	}
 
 	public enum StepType

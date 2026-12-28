@@ -98,6 +98,7 @@
 					<Border BorderBrush="Gray" BorderThickness="1">
 						<ListBox
 							ItemsSource="{Binding AcknowledgeList, ElementName=root}"
+							MaxHeight="114"
 							Background="Transparent"
 							ScrollViewer.AllowAutoHide="False"
 						/>

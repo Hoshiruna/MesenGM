@@ -64,7 +64,7 @@ void Serializer::RemoveKeys(vector<string>& keysToRemove)
 	}
 }
 
-bool Serializer::LoadFrom(istream& file)
+bool Serializer::LoadFrom(istream& file, uint32_t sizeLimit)
 {
 	if(_saving) {
 		return false;
@@ -76,6 +76,9 @@ bool Serializer::LoadFrom(istream& file)
 
 	char value = 0;
 	file.get(value);
+	if(!file || (value != 0 && value != 1)) {
+		return false;
+	}
 	bool isCompressed = value == 1;
 
 	if(isCompressed) {
@@ -85,8 +88,8 @@ bool Serializer::LoadFrom(istream& file)
 		uint32_t compressedSize;
 		file.read((char*)&compressedSize, sizeof(compressedSize));
 
-		if(decompressedSize >= 1024 * 1024 * 10 || compressedSize >= 1024 * 1024 * 10) {
-			//Limit to 10mb the data's size
+		const uint32_t limit = sizeLimit ? sizeLimit : 10 * 1024 * 1024;
+		if(!file || decompressedSize >= limit || compressedSize >= limit) {
 			return false;
 		}
 
@@ -96,17 +99,22 @@ bool Serializer::LoadFrom(istream& file)
 		_data = vector<uint8_t>(decompressedSize, 0);
 
 		unsigned long decompSize = decompressedSize;
-		if(uncompress(_data.data(), &decompSize, compressedData.data(), (unsigned long)compressedData.size()) != MZ_OK) {
+		if(!file || uncompress(_data.data(), &decompSize, compressedData.data(), (unsigned long)compressedData.size()) != MZ_OK || decompSize != decompressedSize) {
 			return false;
 		}
 	} else {
 		uint32_t pos = (uint32_t)file.tellg();
 		file.seekg(0, std::ios::end);
+		if(!file || file.tellg() < std::streampos(pos) || (sizeLimit && file.tellg() - std::streampos(pos) >= sizeLimit)) {
+			return false;
+		}
 		uint32_t stateSize = (uint32_t)file.tellg() - pos;
 		file.seekg(pos, std::ios::beg);
 
 		_data = vector<uint8_t>(stateSize, 0);
-		file.read((char*)_data.data(), stateSize);
+		if(!file.read((char*)_data.data(), stateSize)) {
+			return false;
+		}
 	}
 
 	uint32_t size = (uint32_t)_data.size();
@@ -137,7 +145,7 @@ bool Serializer::LoadFrom(istream& file)
 
 		uint32_t valueSize = _data[i] | (_data[i + 1] << 8) | (_data[i + 2] << 16) | (_data[i + 3] << 24);
 		i += 4;
-		if(i + valueSize > size) {
+		if(valueSize > size - i) {
 			//invalid
 			return false;
 		}
@@ -217,15 +225,17 @@ void Serializer::SaveTo(ostream& file, int compressionLevel)
 
 		if(isCompressed) {
 			unsigned long compressedSize = compressBound((unsigned long)_data.size());
-			uint8_t* compressedData = new uint8_t[compressedSize];
-			compress2(compressedData, &compressedSize, (unsigned char*)_data.data(), (unsigned long)_data.size(), compressionLevel);
+			unique_ptr<uint8_t[]> compressedData(new uint8_t[compressedSize]);
+			if(compress2(compressedData.get(), &compressedSize, _data.data(), (unsigned long)_data.size(), compressionLevel) != MZ_OK) {
+				file.setstate(std::ios::failbit);
+				return;
+			}
 
 			uint32_t size = (uint32_t)compressedSize;
 			uint32_t originalSize = (uint32_t)_data.size();
 			file.write((char*)&originalSize, sizeof(uint32_t));
 			file.write((char*)&size, sizeof(uint32_t));
-			file.write((char*)compressedData, compressedSize);
-			delete[] compressedData;
+			file.write((char*)compressedData.get(), compressedSize);
 		} else {
 			file.write((char*)_data.data(), _data.size());
 		}

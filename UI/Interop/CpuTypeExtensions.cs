@@ -22,6 +22,7 @@ namespace Mesen.Interop
 				CpuType.Ws => MemoryType.WsMemory,
 				CpuType.GenesisM68K => MemoryType.GenesisM68KMemory,
 				CpuType.GenesisZ80 => MemoryType.GenesisZ80Memory,
+				CpuType.I386 => MemoryType.Pc98Memory,
 				_ => throw new Exception("Invalid CPU type"),
 			};
 		}
@@ -37,6 +38,7 @@ namespace Mesen.Interop
 				CpuType.Gba => MemoryType.GbaVideoRam,
 				CpuType.Ws => MemoryType.WsWorkRam,
 				CpuType.GenesisM68K or CpuType.GenesisZ80 => MemoryType.GenesisVdpVram,
+				CpuType.I386 => MemoryType.Pc98Memory,
 				_ => throw new Exception("Invalid CPU type"),
 			};
 		}
@@ -52,6 +54,7 @@ namespace Mesen.Interop
 				CpuType.Gba => MemoryType.GbaSpriteRam,
 				CpuType.Ws => MemoryType.None,
 				CpuType.GenesisM68K or CpuType.GenesisZ80 => MemoryType.None,
+				CpuType.I386 => MemoryType.None,
 				_ => throw new Exception("Invalid CPU type"),
 			};
 		}
@@ -73,6 +76,7 @@ namespace Mesen.Interop
 				CpuType.Gba => MemoryType.GbaPrgRom,
 				CpuType.Ws => MemoryType.WsPrgRom,
 				CpuType.GenesisM68K or CpuType.GenesisZ80 => MemoryType.GenesisCartridgeRom,
+				CpuType.I386 => MemoryType.Pc98Bios,
 				_ => throw new Exception("Invalid CPU type"),
 			};
 		}
@@ -95,6 +99,7 @@ namespace Mesen.Interop
 				CpuType.Ws => MemoryType.WsWorkRam,
 				CpuType.GenesisM68K => MemoryType.GenesisM68KRam,
 				CpuType.GenesisZ80 => MemoryType.GenesisZ80Ram,
+				CpuType.I386 => MemoryType.Pc98Memory,
 				_ => throw new Exception("Invalid CPU type"),
 			};
 		}
@@ -117,6 +122,7 @@ namespace Mesen.Interop
 				CpuType.Ws => 5,
 				CpuType.GenesisM68K => 6,
 				CpuType.GenesisZ80 => 4,
+				CpuType.I386 => 8,
 				_ => throw new Exception("Invalid CPU type"),
 			};
 		}
@@ -139,6 +145,7 @@ namespace Mesen.Interop
 				CpuType.Ws => 4,
 				CpuType.GenesisM68K => 10,
 				CpuType.GenesisZ80 => 4,
+				CpuType.I386 => 15,
 				_ => throw new Exception("Invalid CPU type"),
 			};
 		}
@@ -183,6 +190,7 @@ namespace Mesen.Interop
 				CpuType.Ws => DebuggerFlags.WsDebuggerEnabled,
 				CpuType.GenesisM68K => DebuggerFlags.GenesisM68KDebuggerEnabled,
 				CpuType.GenesisZ80 => DebuggerFlags.GenesisZ80DebuggerEnabled,
+				CpuType.I386 => 0,
 				_ => throw new Exception("Invalid CPU type"),
 			};
 		}
@@ -205,6 +213,7 @@ namespace Mesen.Interop
 				CpuType.Ws => ConsoleType.Ws,
 				CpuType.GenesisM68K or CpuType.GenesisZ80 => ConsoleType.Genesis,
 				CpuType.Vr4300 => ConsoleType.N64,
+				CpuType.I386 => ConsoleType.Pc98,
 				_ => throw new Exception("Invalid CPU type"),
 			};
 		}
@@ -282,6 +291,7 @@ namespace Mesen.Interop
 				CpuType.Sms => 0x00,
 				//TODOGBA - assembler support
 				CpuType.Ws => 0x90,
+				CpuType.I386 => 0x90,
 				_ => throw new Exception("Invalid CPU type"),
 			};
 		}

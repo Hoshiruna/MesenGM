@@ -24,8 +24,9 @@ namespace Mesen
 
 		public static string OriginalFolder { get; private set; }
 		public static string[] CommandLineArgs { get; private set; } = Array.Empty<string>();
+		public static StartupMode? InitialMode { get; private set; }
 
-		public static string ExePath => Process.GetCurrentProcess().MainModule?.FileName ?? Path.Join(Path.GetDirectoryName(AppContext.BaseDirectory), "Mesen.exe");
+		public static string ExePath => Environment.ProcessPath ?? Path.Join(AppContext.BaseDirectory, typeof(Program).Assembly.GetName().Name + ".exe");
 
 		static Program()
 		{
@@ -74,6 +75,7 @@ namespace Mesen
 				return 0;
 			}
 
+			InitialMode = CommandLineHelper.GetStartupMode(args);
 			if(CommandLineHelper.IsTestRunner(args)) {
 				return TestRunner.Run(args);
 			}
@@ -86,8 +88,12 @@ namespace Mesen
 				App.ShowConfigWindow = true;
 				BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, ShutdownMode.OnMainWindowClose);
 				if(File.Exists(ConfigManager.GetConfigFile())) {
-					//Configuration done, restart process
-					Process.Start(Program.ExePath);
+					// Preserve the startup mode and relative paths across first-run setup.
+					var restart = new ProcessStartInfo(Program.ExePath) { WorkingDirectory = OriginalFolder };
+					foreach(string arg in args) {
+						restart.ArgumentList.Add(arg);
+					}
+					Process.Start(restart);
 				}
 				return 0;
 			}

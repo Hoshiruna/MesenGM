@@ -1,6 +1,7 @@
 #pragma once
 #include "pch.h"
 #include <deque>
+#include <future>
 #include "Shared/Interfaces/INotificationListener.h"
 #include "Shared/RewindData.h"
 #include "Shared/Interfaces/IInputProvider.h"
@@ -48,10 +49,13 @@ private:
 	bool _hasHistory = false;
 	bool _isLastFastForwardFrame = false;
 	bool _ignoreStateLoaded = false;
+	bool _historyFailed = false;
 
 	deque<RewindData> _history;
 	deque<RewindData> _historyBackup;
 	RewindData _currentHistory = {};
+	vector<uint8_t> _snapshotBuffer;
+	std::future<bool> _compression;
 
 	RewindState _rewindState = RewindState::Stopped;
 	int32_t _framesToFastForward = 0;
@@ -62,6 +66,8 @@ private:
 	vector<int16_t> _audioHistoryBuilder;
 
 	void AddHistoryBlock();
+	bool CompressSnapshot();
+	bool FinishCompression();
 	void PopHistory();
 
 	void Start(bool forDebugger);
@@ -73,6 +79,7 @@ private:
 	bool ProcessAudio(int16_t* soundBuffer, uint32_t sampleCount);
 
 	void ClearBuffer();
+	void SuspendHistory();
 
 public:
 	RewindManager(Emulator* emu);

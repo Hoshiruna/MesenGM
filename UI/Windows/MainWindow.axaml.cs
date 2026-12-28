@@ -87,7 +87,7 @@ namespace Mesen.Windows
 			DataContext = _model;
 			InitGlobalShortcuts();
 
-			EmuApi.InitDll();
+			EmuApi.InitDll(App.IsPc98Mode);
 
 			Directory.CreateDirectory(ConfigManager.HomeFolder);
 			Directory.SetCurrentDirectory(ConfigManager.HomeFolder);
@@ -181,11 +181,19 @@ namespace Mesen.Windows
 			}
 
 			_timerBackgroundFlag.Stop();
+			_mouseManager?.Dispose();
+			_mouseManager = null;
 			McpServerManager.Shutdown();
 			EmuApi.Stop();
 			_listener?.Dispose();
 			EmuApi.Release();
 			ConfigManager.Config.MainWindow.SaveWindowSettings(this);
+			if(WindowState == WindowState.Normal && _model.Pc98StatusHeight > 0) {
+				// The next window opens on the game selection screen without the machine bar.
+				MesenSize size = ConfigManager.Config.MainWindow.WindowSize;
+				size.Height -= (int)_model.Pc98StatusHeight;
+				ConfigManager.Config.MainWindow.WindowSize = size;
+			}
 			ConfigManager.Config.Save();
 			_isClosing = true;
 
@@ -200,18 +208,28 @@ namespace Mesen.Windows
 			}
 		}
 
-		protected override void OnClosed(EventArgs e)
-		{
-			base.OnClosed(e);
-			_mouseManager?.Dispose();
-		}
-
 		private void Console_CancelKeyPress(object? sender, ConsoleCancelEventArgs e)
 		{
 			_needCloseValidation = false;
 			Dispatcher.UIThread.Post(() => {
 				CloseEmu(true);
 			});
+		}
+
+		internal async void OpenFile()
+		{
+			if(_isClosing) {
+				return;
+			}
+
+			try {
+				string? filename = await FileDialogHelper.OpenGameFile(this, FileDialogHelper.RomExt);
+				if(filename != null && !_isClosing) {
+					LoadRomHelper.LoadFile(filename);
+				}
+			} catch(Exception ex) {
+				await MesenMsgBox.ShowException(ex);
+			}
 		}
 
 		private void OnDrop(object? sender, DragEventArgs e)
@@ -279,30 +297,43 @@ namespace Mesen.Windows
 				if(ConfigManager.Config.Preferences.OverrideGameFolder && Directory.Exists(ConfigManager.Config.Preferences.GameFolder)) {
 					EmuApi.AddKnownGameFolder(ConfigManager.Config.Preferences.GameFolder);
 				}
-				foreach(RecentItem recentItem in ConfigManager.Config.RecentFiles.Items) {
+				foreach(RecentItem recentItem in ConfigManager.Config.RecentFiles.ForCurrentMode()) {
 					EmuApi.AddKnownGameFolder(recentItem.RomFile.Folder);
 				}
 
 				ConfigManager.Config.Preferences.UpdateFileAssociations();
-				SingleInstance.Instance.ArgumentsReceived += Instance_ArgumentsReceived;
 
-				Dispatcher.UIThread.Post(() => {
-					cmdLine.LoadFiles();
-					cmdLine.OnAfterInit(this);
+				bool warnAboutPc98Firmware = App.IsPc98Mode && !FirmwareHelper.HasPc98FirmwareFiles();
+				Dispatcher.UIThread.Post(async() =>
+					{
+						if(warnAboutPc98Firmware) {
+							await MesenMsgBox.Show(this, "Pc98FirmwareMissing", MessageBoxButtons.OK, MessageBoxIcon.Warning, ConfigManager.Pc98FirmwareFolder);
+						}
 
-					if(ConfigManager.Config.Preferences.AutomaticallyCheckForUpdates) {
-						_model.MainMenu.CheckForUpdate(this, true);
-					}
-				});
+						cmdLine.LoadFiles();
+						cmdLine.OnAfterInit(this);
+						if(App.IsPc98Mode && cmdLine.FilesToLoad.Count == 0) {
+							await _model.MainMenu.StartPc98(this);
+						}
+						SingleInstance.Instance.SetArgumentHandler(OnArgumentsReceived);
+
+						if(ConfigManager.Config.Preferences.AutomaticallyCheckForUpdates) {
+							_model.MainMenu.CheckForUpdate(this, true);
+						}
+					});
 
 				ConfigApi.CheckShaderSupport();
 			});
 		}
 
-		private void Instance_ArgumentsReceived(object? sender, ArgumentsReceivedEventArgs e)
+		private void OnArgumentsReceived(string[] args)
 		{
 			Dispatcher.UIThread.Post(() => {
-				CommandLineHelper cmdLine = new(e.Args, false);
+				if(CommandLineHelper.GetStartupMode(args) is StartupMode requested && requested != App.Mode) {
+					LoadRomHelper.ShowModeMismatch();
+					return;
+				}
+				CommandLineHelper cmdLine = new(args, false);
 
 				//Set _cmdLine to allow Lua scripts to be loaded once/if a game is loaded
 				_cmdLine = cmdLine;
@@ -325,6 +356,7 @@ namespace Mesen.Windows
 						bool wasAudioFile = _model.AudioPlayer != null;
 						bool updateConfig = _model.RomInfo.Format != romInfo.Format || _model.RomInfo.ConsoleType != romInfo.ConsoleType;
 						_model.RomInfo = romInfo;
+						UpdatePc98Status();
 
 						if(updateConfig) {
 							//Make sure any config overrides (video filter/aspect ratio) are applied when loading a different file
@@ -396,6 +428,7 @@ namespace Mesen.Windows
 				case ConsoleNotificationType.EmulationStopped:
 					Dispatcher.UIThread.Post(() => {
 						_model.RomInfo = new RomInfo();
+						UpdatePc98Status();
 						_model.RecentGames.Init(GameScreenMode.RecentGames);
 					});
 					break;
@@ -479,7 +512,7 @@ namespace Mesen.Windows
 			FrameInfo baseScreenSize = EmuApi.GetBaseScreenSize();
 			if(WindowState == WindowState.Normal) {
 				double menuHeight = ConfigManager.Config.Preferences.AutoHideMenu ? 0 : _mainMenu.Bounds.Height;
-				double height = ClientSize.Height - menuHeight - _audioPlayer.Bounds.Height;
+				double height = ClientSize.Height - menuHeight - _audioPlayer.Bounds.Height - _model.Pc98StatusHeight;
 				if(baseScreenSize.Width == _prevScreenSize.Height && baseScreenSize.Height == _prevScreenSize.Width) {
 					//Rotation, swap sizes without changing scale
 					double xScale = ClientSize.Width * dpiScale / _prevScreenSize.Width;
@@ -529,7 +562,7 @@ namespace Mesen.Windows
 				double width = Math.Max(MinWidth, Math.Round(screenSize.Height * aspectRatio * scale) / dpiScale);
 				double height = Math.Max(MinHeight, screenSize.Height * scale / dpiScale);
 				Width = width;
-				Height = height + menuHeight + _audioPlayer.Bounds.Height;
+				Height = height + menuHeight + _audioPlayer.Bounds.Height + _model.Pc98StatusHeight;
 				ResizeRenderer();
 			} else if(WindowState == WindowState.Maximized || WindowState == WindowState.FullScreen) {
 				_rendererSize = new Size(Math.Round(screenSize.Height * scale * aspectRatio) / dpiScale, Math.Round(screenSize.Height * scale) / dpiScale);
@@ -613,6 +646,9 @@ namespace Mesen.Windows
 
 		private void OnWindowStateChanged()
 		{
+			if(_model?.IsPc98 == true) {
+				_model.UpdatePc98Status(WindowState == WindowState.FullScreen, _mouseManager?.IsMouseCaptured == true);
+			}
 			_rendererSize = new Size();
 			ResizeRenderer();
 		}
@@ -644,14 +680,14 @@ namespace Mesen.Windows
 						WindowState = _prevWindowState;
 						if(_prevWindowState == WindowState.Normal) {
 							Width = _originalSize.Width;
-							Height = _originalSize.Height;
+							Height = _originalSize.Height + _model.Pc98StatusHeight;
 							Position = _originalPos;
 						}
 						_preventFullscreenToggle = false;
 					});
 				});
 			} else {
-				_originalSize = ClientSize;
+				_originalSize = ClientSize.WithHeight(ClientSize.Height - _model.Pc98StatusHeight);
 				_originalPos = Position;
 				_prevWindowState = WindowState;
 
@@ -803,8 +839,20 @@ namespace Mesen.Windows
 			UpdateAutoPause();
 		}
 
+		private void UpdatePc98Status()
+		{
+			double previous = _model.Pc98StatusHeight;
+			_model.UpdatePc98Status(WindowState == WindowState.FullScreen, _mouseManager?.IsMouseCaptured == true);
+			if(previous != _model.Pc98StatusHeight && WindowState == WindowState.Normal) {
+				Height = ClientSize.Height + _model.Pc98StatusHeight - previous;
+			}
+		}
+
 		private void TimerUpdateBackgroundFlag(object? sender, EventArgs e)
 		{
+			if(_model.IsPc98) {
+				UpdatePc98Status();
+			}
 			bool focusInMenu = MenuHelper.IsFocusInMenu(_mainMenu.MainMenu);
 			if(focusInMenu && !_focusInMenu) {
 				InputApi.ResetKeyState();

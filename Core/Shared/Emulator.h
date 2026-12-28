@@ -39,6 +39,7 @@ class IInputRecorder;
 class IInputProvider;
 
 struct RomInfo;
+struct Pc98Startup;
 struct TimingInfo;
 
 class IAudioDevice;
@@ -64,6 +65,7 @@ private:
 	friend class DebuggerRequest;
 	friend class EmulatorLock;
 
+	bool _pc98Mode = false;
 	safe_ptr<IConsole> _console;
 
 	//Used by the Process[..] debugger hooks which run exclusively on the emulation thread.
@@ -143,6 +145,7 @@ private:
 	void WaitForLock();
 	void WaitForPauseEnd();
 
+	void SerializeState(Serializer& s, bool includeSettings);
 	void ProcessAutoSaveState();
 	bool ProcessSystemActions();
 	void RunFrameWithRunAhead();
@@ -157,16 +160,18 @@ private:
 	template<typename T> void TryLoadRom(VirtualFile& romFile, LoadRomResult& result, unique_ptr<IConsole>& console, bool useFileSignature, bool forceConsoleType = false);
 
 	void SaveBattery();
+	void SaveRecentGame();
 
 	void InitConsole(unique_ptr<IConsole>& newConsole, ConsoleMemoryInfo originalConsoleMemory[], bool preserveRom);
 
-	bool InternalLoadRom(VirtualFile romFile, VirtualFile patchFile, bool stopRom = true, bool forPowerCycle = false, optional<ConsoleType> forcedConsoleType = std::nullopt);
+	bool Load(VirtualFile romFile, VirtualFile patchFile, bool stopRom, bool forPowerCycle, optional<ConsoleType> forcedConsoleType, const Pc98Startup* pc98Startup);
+	bool InternalLoadRom(VirtualFile romFile, VirtualFile patchFile, bool stopRom, bool forPowerCycle, optional<ConsoleType> forcedConsoleType, const Pc98Startup* pc98Startup);
 
 public:
 	Emulator();
 	~Emulator();
 
-	void Initialize(bool enableShortcuts = true);
+	void Initialize(bool enableShortcuts = true, bool pc98Mode = false);
 
 	HistoryViewer* InitHistoryViewer();
 	void SetAudioVideoInitCallback(std::function<IAudioDevice*(void)> initAudio, std::function<IRenderingDevice*(void)> initVideo);
@@ -198,6 +203,7 @@ public:
 	void OnBeforePause(bool clearAudioBuffer);
 
 	bool LoadRom(VirtualFile romFile, VirtualFile patchFile, bool stopRom = true, bool forPowerCycle = false, optional<ConsoleType> forcedConsoleType = std::nullopt);
+	bool StartPc98(const Pc98Startup& media);
 	RomInfo& GetRomInfo() { return _rom; }
 	string GetHash(HashType type);
 	uint32_t GetCrc32();
@@ -206,7 +212,8 @@ public:
 	shared_ptr<IConsole> GetConsole();
 	IConsole* GetConsoleUnsafe();
 	ConsoleType GetConsoleType();
-	bool SupportsSaveStates() const;
+	bool SupportsSaveStates();
+	bool SupportsRewind();
 	vector<CpuType> GetCpuTypes();
 	uint64_t GetMasterClock();
 	uint32_t GetMasterClockRate();
@@ -219,6 +226,7 @@ public:
 	bool IsDebuggerBlocked() { return _blockDebuggerRequestCount > 0; }
 	void SuspendDebugger(bool release);
 
+	bool SerializeRewindState(vector<uint8_t>& buffer);
 	void Serialize(ostream& out, bool includeSettings, int compressionLevel = 1);
 	DeserializeResult Deserialize(istream& in, uint32_t fileFormatVersion, bool includeSettings, optional<ConsoleType> consoleType = std::nullopt, bool sendNotification = true);
 

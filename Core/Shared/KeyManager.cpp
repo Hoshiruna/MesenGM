@@ -99,6 +99,9 @@ MouseMovement KeyManager::GetMouseMovement(Emulator* emu, uint32_t mouseSensitiv
 	constexpr double divider[10] = { 0.25, 0.33, 0.5, 0.66, 0.75, 1, 1.5, 2, 3, 4 };
 	FrameInfo rendererSize = emu->GetVideoRenderer()->GetRendererSize();
 	FrameInfo frameSize = emu->GetVideoDecoder()->GetFrameInfo();
+	if(!rendererSize.Width || !frameSize.Width) {
+		return {};
+	}
 	double scale = (double)rendererSize.Width / frameSize.Width;
 	double factor = scale / divider[mouseSensitivity];
 

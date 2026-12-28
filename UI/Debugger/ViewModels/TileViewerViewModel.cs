@@ -232,23 +232,13 @@ namespace Mesen.Debugger.ViewModels
 				if(!IsGenesis) {
 					RefreshData();
 				}
-			}));
+			}, fireImmediately: false));
 
 			AddDisposable(Config.ObserveProp([nameof(Config.ColumnCount), nameof(Config.RowCount), nameof(Config.Format)], () => {
 				//Process this after the field is done updating the value (otherwise updating the
 				//column/row count here won't properly update the value shown in the UI)
 				Dispatcher.UIThread.Post(() => {
-					//Enforce min/max values for column/row counts
-					Config.ColumnCount = ColumnCount;
-					Config.RowCount = RowCount;
-
-					//Allow up to 64k tiles to be shown by dynamically changing the max row/column count
-					MaxColumnCount = 65536 / RowCount;
-					MaxRowCount = 65536 / ColumnCount;
-
-					ApplyColumnRowCountRestrictions();
-					UpdateAddressIncrement();
-
+					UpdateColumnRowCounts();
 					if(IsGenesis) {
 						RefreshTab();
 					} else {
@@ -261,11 +251,7 @@ namespace Mesen.Debugger.ViewModels
 				if(IsGenesis) {
 					return;
 				}
-				MaximumAddress = Math.Max(0, DebugApi.GetMemorySize(Config.Source) - 1);
-				if(Config.StartAddress > MaximumAddress) {
-					Config.StartAddress = 0;
-				}
-				ShowFilterDropdown = Config.Source.SupportsCdl();
+				OnChangeSource();
 				RefreshData();
 			}, fireImmediately: false));
 
@@ -313,11 +299,16 @@ namespace Mesen.Debugger.ViewModels
 
 		private int GetPageSize()
 		{
-			return ColumnCount * RowCount * 8 * 8 * Config.Format.GetBitsPerPixel() / 8;
+			int bytesPerCell = IsGenesis ? GridSizeY * 4 : 8 * 8 * Config.Format.GetBitsPerPixel() / 8;
+			return ColumnCount * RowCount * bytesPerCell;
 		}
 
 		private void UpdatePaletteSelectionMode()
 		{
+			if(IsGenesis) {
+				return;
+			}
+
 			PaletteSelectionMode selMode = Config.Format.GetBitsPerPixel() switch {
 				1 => PaletteSelectionMode.TwoColors,
 				2 => PaletteSelectionMode.FourColors,
@@ -351,8 +342,7 @@ namespace Mesen.Debugger.ViewModels
 
 		private void UpdateAddressIncrement()
 		{
-			int bytesPerCell = IsGenesis ? GridSizeY * 4 : 8 * 8 * Config.Format.GetBitsPerPixel() / 8;
-			AddressIncrement = ColumnCount * RowCount * bytesPerCell;
+			AddressIncrement = GetPageSize();
 		}
 
 		private void InitForCpuType()

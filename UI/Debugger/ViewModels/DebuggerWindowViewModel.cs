@@ -107,7 +107,7 @@ namespace Mesen.Debugger.ViewModels
 
 			Options = new DebuggerOptionsViewModel(Config, CpuType);
 			Disassembly = AddDisposable(new DisassemblyViewModel(this, ConfigManager.Config.Debug, CpuType));
-			BreakpointList = AddDisposable(new BreakpointListViewModel(CpuType, this));
+			BreakpointList = AddDisposable(new BreakpointListViewModel(CpuType, ScrollToAddress));
 			LabelList = AddDisposable(new LabelListViewModel(CpuType, this));
 			FindResultList = AddDisposable(new FindResultListViewModel(this));
 			ControllerList = new ControllerListViewModel(consoleType);
