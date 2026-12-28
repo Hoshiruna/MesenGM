@@ -81,6 +81,10 @@ static int TransferBeep(STFLAGH state, BOOL saving)
 	return STATFLAG_SUCCESS;
 }
 int Pc98SaveBeep(STFLAGH state)
-{ return TransferBeep(state, TRUE); }
+{
+	return TransferBeep(state, TRUE);
+}
 int Pc98LoadBeep(STFLAGH state)
-{ return TransferBeep(state, FALSE); }
+{
+	return TransferBeep(state, FALSE);
+}

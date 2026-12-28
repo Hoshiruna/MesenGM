@@ -58,10 +58,18 @@ namespace
 }
 
 FILE* file_open(const char* path)
-{ return OpenFile(path, Access::Update); }
+{
+	return OpenFile(path, Access::Update);
+}
 FILE* file_open_rb(const char* path)
-{ return OpenFile(path, Access::Read); }
+{
+	return OpenFile(path, Access::Read);
+}
 FILE* file_open_rw(const char* path)
-{ return OpenFile(path, Access::Update); }
+{
+	return OpenFile(path, Access::Update);
+}
 FILE* file_create(const char* path)
-{ return OpenFile(path, Access::Create); }
+{
+	return OpenFile(path, Access::Create);
+}

@@ -15,7 +15,7 @@ public partial class Pc98DisassemblyViewModel : ViewModelBase
 		public uint? ProgramCounter { get; set; }
 		public uint? Selection { get; set; }
 
-		public ListingStyle() : base(CpuType.I386) {}
+		public ListingStyle() : base(CpuType.I386) { }
 
 		public void SetByteWidth(int bytes) => ByteCodeStringLength = Math.Max(6, bytes) * 3 - 1;
 		public override bool IsLineActive(CodeLineData line, int lineIndex) => (uint)line.Address == ProgramCounter;

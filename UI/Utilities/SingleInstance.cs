@@ -53,8 +53,7 @@ namespace Mesen.Utilities
 		private bool PassArgumentsToFirstInstance(string[] args)
 		{
 			try {
-				using(NamedPipeClientStream client = new NamedPipeClientStream(InstanceName))
-				{
+				using(NamedPipeClientStream client = new NamedPipeClientStream(InstanceName)) {
 					using(StreamWriter writer = new StreamWriter(client)) {
 						client.Connect(200);
 

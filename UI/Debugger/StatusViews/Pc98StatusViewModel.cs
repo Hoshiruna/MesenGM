@@ -11,7 +11,7 @@ public record Pc98Flag(string Name, bool Set);
 
 public partial class Pc98StatusViewModel : ViewModelBase
 {
-	private static readonly(string Name, int Bit)[] FlagBits = {
+	private static readonly (string Name, int Bit)[] FlagBits = {
 		("CF", 0),
 		("PF", 2),
 		("AF", 4),

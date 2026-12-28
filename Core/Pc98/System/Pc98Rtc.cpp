@@ -143,15 +143,25 @@ namespace
 	};
 
 	void IOOUTCALL WriteSerial(UINT, REG8 data)
-	{ Pc98Rtc().WriteSerial(data); }
+	{
+		Pc98Rtc().WriteSerial(data);
+	}
 	void IOOUTCALL WriteLatch(UINT, REG8 data)
-	{ pc98->io->uPD4990HRT.latch = static_cast<UINT8>(data); }
+	{
+		pc98->io->uPD4990HRT.latch = static_cast<UINT8>(data);
+	}
 	REG8 IOINPCALL ReadLatch(UINT)
-	{ return pc98->io->uPD4990HRT.latch; }
+	{
+		return pc98->io->uPD4990HRT.latch;
+	}
 	void IOOUTCALL WriteRate(UINT, REG8 data)
-	{ Pc98Rtc().SetRate(data); }
+	{
+		Pc98Rtc().SetRate(data);
+	}
 	REG8 IOINPCALL ReadRate(UINT)
-	{ return Pc98Rtc().ReadRate(); }
+	{
+		return Pc98Rtc().ReadRate();
+	}
 }
 
 void upd4990_hrtimer_proc(NEVENTITEM)

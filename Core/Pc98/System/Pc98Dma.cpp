@@ -159,17 +159,29 @@ namespace
 }
 
 void dmax86()
-{ Pc98Dma(pc98->io->dmac).Step(); }
+{
+	Pc98Dma(pc98->io->dmac).Step();
+}
 void dmac_check()
-{ Pc98Dma(pc98->io->dmac).Update(); }
+{
+	Pc98Dma(pc98->io->dmac).Update();
+}
 UINT dmac_getdatas(DMACH ch, UINT8* data, UINT size)
-{ return Pc98Dma::Transfer(*ch, data, size); }
+{
+	return Pc98Dma::Transfer(*ch, data, size);
+}
 void dmac_procset()
-{ Pc98Dma(pc98->io->dmac).Rebind(); }
+{
+	Pc98Dma(pc98->io->dmac).Rebind();
+}
 void dmac_attach(REG8 device, REG8 channel)
-{ Pc98Dma(pc98->io->dmac).Attach(device, channel); }
+{
+	Pc98Dma(pc98->io->dmac).Attach(device, channel);
+}
 void dmac_detach(REG8 device)
-{ Pc98Dma(pc98->io->dmac).Detach(device); }
+{
+	Pc98Dma(pc98->io->dmac).Detach(device);
+}
 
 static void IOOUTCALL dmac_o01(UINT port, REG8 dat)
 {
