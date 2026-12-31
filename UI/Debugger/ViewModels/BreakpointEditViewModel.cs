@@ -90,9 +90,7 @@ namespace Mesen.Debugger.ViewModels
 		private void UpdateButtonState()
 		{
 			CanExec = Breakpoint.MemoryType.SupportsExecBreakpoints();
-			// i386 instruction addresses are linear. Data breakpoints use the mapped physical memory.
-			bool linear = Breakpoint.MemoryType == MemoryType.Pc98Memory && Breakpoint.Type == BreakpointTypeFlags.Execute;
-			long maxAddress = linear ? UInt32.MaxValue : DebugApi.GetMemorySize(Breakpoint.MemoryType) - 1L;
+			long maxAddress = DebugApi.GetMemorySize(Breakpoint.MemoryType) - 1L;
 			MaxAddress = maxAddress <= 0 ? "(unavailable)" : $"(Max: ${maxAddress:X4})";
 			bool validRange = Breakpoint.StartAddress <= Breakpoint.EndAddress && Breakpoint.EndAddress <= maxAddress;
 			OkEnabled = Breakpoint.Type != BreakpointTypeFlags.None && IsConditionValid && validRange;

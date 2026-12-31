@@ -41,30 +41,6 @@ public class CommandLineHelper
 		ProcessCommandLineArgs(args, forTestRunner);
 	}
 
-	public static StartupMode? GetStartupMode(string[] args)
-	{
-		StartupMode? inferred = null;
-		foreach(string arg in args) {
-			string path = GetArgumentPath(arg);
-			if(File.Exists(path)) {
-				// Scripts and save states need a running machine and don't identify a platform.
-				string extension = Path.GetExtension(path).ToLowerInvariant();
-				if(inferred == null && extension != ".lua" && extension != "." + FileDialogHelper.MesenSaveStateExt) {
-					inferred = Pc98Drives.IsBootImage(path) ? StartupMode.Pc98 : StartupMode.Console;
-				}
-			} else if(arg.StartsWith("-") || arg.StartsWith("/")) {
-				switch(ConvertArg(arg).ToLowerInvariant()) {
-					case "pc98": return StartupMode.Pc98;
-					case "console": return StartupMode.Console;
-				}
-			}
-		}
-		return inferred;
-	}
-
-	private static string GetArgumentPath(string arg) =>
-		Path.IsPathRooted(arg) ? arg : Path.GetFullPath(arg, Program.OriginalFolder);
-
 	private void ProcessCommandLineArgs(string[] args, bool forTestRunner)
 	{
 		foreach(string arg in args) {
@@ -72,7 +48,13 @@ public class CommandLineHelper
 				continue;
 			}
 
-			string absPath = GetArgumentPath(arg);
+			string absPath;
+			if(Path.IsPathRooted(arg)) {
+				absPath = arg;
+			} else {
+				absPath = Path.GetFullPath(arg, Program.OriginalFolder);
+			}
+
 			if(File.Exists(absPath)) {
 				switch(Path.GetExtension(absPath).ToLowerInvariant()) {
 					case ".lua": LuaScriptsToLoad.Add(absPath); break;
@@ -81,8 +63,6 @@ public class CommandLineHelper
 			} else if(arg.StartsWith("-") || arg.StartsWith("/")) {
 				string switchArg = ConvertArg(arg).ToLowerInvariant();
 				switch(switchArg) {
-					case "pc98":
-					case "console": break; // Handled before the main window is created.
 					case "novideo": NoVideo = true; break;
 					case "noaudio": NoAudio = true; break;
 					case "noinput": NoInput = true; break;
@@ -199,7 +179,7 @@ public class CommandLineHelper
 
 	public void ProcessPostLoadCommandSwitches(MainWindow wnd)
 	{
-		if(LuaScriptsToLoad.Count > 0 && EmuApi.GetRomInfo().SupportsDebugger) {
+		if(LuaScriptsToLoad.Count > 0) {
 			foreach(string luaScript in LuaScriptsToLoad) {
 				ScriptWindow? existingWnd = DebugWindowManager.GetDebugWindow<ScriptWindow>(wnd => !string.IsNullOrWhiteSpace(wnd.Model.FilePath) && Path.GetFullPath(wnd.Model.FilePath) == Path.GetFullPath(luaScript));
 				if(existingWnd != null) {
@@ -216,7 +196,7 @@ public class CommandLineHelper
 			wnd.BringToFront();
 		}
 
-		if(!App.IsPc98Mode && MovieToRecord != null) {
+		if(MovieToRecord != null) {
 			if(RecordApi.MovieRecording()) {
 				RecordApi.MovieStop();
 			}
@@ -250,9 +230,7 @@ public class CommandLineHelper
 	{
 		Dictionary<string, string> result = new();
 
-		string general = @"--console - Start in game console mode.
---pc98 - Start in PC-98 mode.
---doNotSaveSettings - Prevent settings from being saved to the disk (useful to prevent command line options from becoming the default settings)
+		string general = @"--doNotSaveSettings - Prevent settings from being saved to the disk (useful to prevent command line options from becoming the default settings)
 --enableStdout - Writes the log window's content to stdout
 --fullscreen - Start in fullscreen mode
 --loadLastSession - Resumes the game in the state it was left in when it was last played.

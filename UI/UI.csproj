@@ -667,8 +667,6 @@
     <EmbeddedResource Include="Debugger\Utilities\LuaScripts\NtscSafeArea.lua" />
     <EmbeddedResource Include="Debugger\Utilities\LuaScripts\NesPianoRoll.lua" />
     <EmbeddedResource Include="Debugger\Utilities\LuaScripts\ReverseMode.lua" />
-    <Pc98Notice Include="..\Core\Pc98\Licenses\*" />
-    <SoftFloatNotice Include="..\Utilities\Math\SoftFloat\Notices\*" />
     <EmbeddedResource Include="Dependencies.zip" />
     <EmbeddedResource Include="Localization\resources.*.xml" WithCulture="false" Type="Non-Resx" />
     <EmbeddedResource Include="Utilities\DipSwitchDefinitions.xml" />
@@ -706,8 +704,6 @@
 	<Target Name="ZipDependencies" BeforeTargets="PreBuildEvent" AfterTargets="Restore">
 		<RemoveDir Directories="$(OutDir)Dependencies" />
 		<Copy SourceFiles="@(DependencyFiles)" DestinationFolder="$(OutDir)Dependencies/%(RecursiveDir)" />
-		<Copy SourceFiles="@(Pc98Notice)" DestinationFolder="$(OutDir)Dependencies/Licenses/NP2kai/" />
-		<Copy SourceFiles="@(SoftFloatNotice)" DestinationFolder="$(OutDir)Dependencies/Licenses/SoftFloat/" />
 
 		<Copy SourceFiles="@(NugetDependencyFiles)" DestinationFolder="$(OutDir)Dependencies" ContinueOnError="WarnAndContinue" />
 		<Touch Files="$(OutDir)NugetTimestamp.txt" AlwaysCreate="True" Condition="'$(MSBuildLastTaskResult)' == 'true'" />

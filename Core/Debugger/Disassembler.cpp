@@ -620,12 +620,6 @@ void Disassembler::GetLineData(DisassemblyResult& row, CpuType type, MemoryType 
 					break;
 				}
 
-				case CpuType::I386:
-					// The PC-98 debugger and MCP listing decode up to 15 bytes in the live CS.
-					disInfo = DisassemblyInfo(row.Address.Address, 0, CpuType::I386, row.Address.Type, _memoryDumper);
-					data.OpSize = 1;
-					break;
-
 				case CpuType::Ws: {
 					WsCpuState state = (WsCpuState&)_debugger->GetCpuStateRef(lineCpuType);
 					WsDisUtils::UpdateAddressCsIp(row.CpuAddress, state);

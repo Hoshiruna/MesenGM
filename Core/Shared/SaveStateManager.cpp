@@ -1,6 +1,5 @@
 #include "pch.h"
 #include <filesystem>
-#include "Pc98/Pc98Types.h"
 #include "Utilities/FolderUtilities.h"
 #include "Utilities/ZipWriter.h"
 #include "Utilities/ZipReader.h"
@@ -105,8 +104,7 @@ bool SaveStateManager::SaveState(string filepath, bool showSuccessMessage)
 	if(!_emu->SupportsSaveStates()) {
 		return false;
 	}
-	// Finish capturing before opening the slot. A media change or a failed capture
-	// must leave the previous save intact.
+	// Capture the state first so a failed save leaves the previous slot intact.
 	stringstream snapshot;
 	{
 		auto lock = _emu->AcquireLock();
@@ -182,11 +180,6 @@ bool SaveStateManager::GetVideoData(vector<uint8_t>& out, RenderedFrame& frame, 
 	uint32_t compressedSize = ReadValue(stream);
 	if(!stream || !frame.Width || !frame.Height || !frameBufferSize || frameBufferSize > 2 * 1024 * 1024 ||
 		!compressedSize || compressedSize > compressBound(frameBufferSize)) {
-		return false;
-	}
-	// PC-98 stores packed RGB565. Other video filters can expand a smaller native buffer.
-	if(_emu->GetConsoleType() == ConsoleType::Pc98 &&
-		(frame.Width > Pc98Pitch || frame.Height > Pc98Rows || frameBufferSize != frame.Width * frame.Height * sizeof(uint16_t))) {
 		return false;
 	}
 

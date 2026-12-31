@@ -23,7 +23,6 @@ const std::initializer_list<string> VirtualFile::RomExtensions = {
 #if defined(_WIN32) && defined(_M_X64)
 	".z64", ".v64", ".n64",
 #endif
-	".hdi", ".nhd", ".thd", ".hdd", ".d88", ".d98", ".fdi", ".hdm", ".2hd", ".xdf", ".nfd",
 	".bin"
 };
 // clang-format on

@@ -280,8 +280,7 @@ enum class ControllerType
 
 	GenesisController,
 	GenesisController6Buttons,
-	N64Controller,
-	Pc98Input
+	N64Controller
 };
 
 struct KeyMapping
@@ -407,8 +406,7 @@ enum class ConsoleType
 	Gba = 5,
 	Ws = 6,
 	Genesis = 7,
-	N64 = 8,
-	Pc98 = 9
+	N64 = 8
 };
 
 enum class GameboyModel
@@ -872,22 +870,6 @@ struct GenesisConfig
 
 	OverscanDimensions NtscOverscan = {};
 	OverscanDimensions PalOverscan = {};
-};
-
-struct Pc98Config
-{
-	uint32_t Model = 0;
-	uint32_t Multiplier = 16;
-	uint32_t Memory = 32;
-	uint32_t SoundBoard = 4;
-	uint32_t BaseClock20 = 0;
-	uint32_t WriteProtect = 1;
-	uint32_t DiskOverlay = 1;
-	uint32_t Keyboard = 1;
-	uint32_t Mouse = 1;
-	uint32_t MouseSensitivity = 5;
-	uint32_t Midi = 0;
-	uint16_t JoyKeys[6] = {};
 };
 
 struct WsConfig

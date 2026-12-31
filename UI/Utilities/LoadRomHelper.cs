@@ -18,30 +18,14 @@ namespace Mesen.Utilities
 {
 	public static class LoadRomHelper
 	{
-		public static void ShowModeMismatch()
-		{
-			string mode = ResourceHelper.GetViewLabel("StartupModeWindow", App.IsPc98Mode ? "pc98" : "console");
-			DisplayMessageHelper.DisplayMessage("Error", ResourceHelper.GetMessage("StartupModeMismatch", mode));
-		}
-
 		public static async void LoadRom(ResourcePath romPath, ResourcePath? patchPath = null)
 		{
-			if(!App.IsPc98Mode && FolderHelper.IsArchiveFile(romPath)) {
+			if(FolderHelper.IsArchiveFile(romPath)) {
 				ResourcePath? selectedRom = await SelectRomWindow.Show(romPath);
 				if(selectedRom == null) {
 					return;
 				}
 				romPath = selectedRom.Value;
-			}
-
-			if(Pc98Drives.IsBootImage(romPath.FileName) != App.IsPc98Mode) {
-				ShowModeMismatch();
-				return;
-			}
-
-			if(App.IsPc98Mode) {
-				InternalLoadRom(romPath, patchPath);
-				return;
 			}
 
 			if(patchPath == null && ConfigManager.Config.Preferences.AutoLoadPatches) {
@@ -114,22 +98,6 @@ namespace Mesen.Utilities
 				}
 				ShowSelectionOnScreenAfterError();
 			});
-		}
-
-		public static async Task<bool> StartPc98(Pc98Drives drives)
-		{
-			if(!App.IsPc98Mode) {
-				return false;
-			}
-
-			var recentGames = MainWindowViewModel.Instance.RecentGames;
-			bool visible = recentGames.Visible;
-			recentGames.Visible = false;
-			bool loaded = await Task.Run(() => EmuApi.Pc98Start(drives.HardDisk, drives.Floppy1, drives.Floppy2, drives.Cd, drives.WriteProtect));
-			if(!loaded) {
-				recentGames.Visible = visible;
-			}
-			return loaded;
 		}
 
 		public static void LoadRecentGame(string filename, bool forceLoadState)
@@ -214,12 +182,10 @@ namespace Mesen.Utilities
 		{
 			if(File.Exists(filename)) {
 				string ext = Path.GetExtension(filename).ToLowerInvariant();
-				if(ext == "." + FileDialogHelper.MesenSaveStateExt) {
-					EmuApi.LoadStateFile(filename);
-				} else if(App.IsPc98Mode || Pc98Drives.IsBootImage(filename)) {
-					LoadRom(filename);
-				} else if(IsPatchFile(filename)) {
+				if(IsPatchFile(filename)) {
 					LoadPatchFile(filename);
+				} else if(ext == "." + FileDialogHelper.MesenSaveStateExt) {
+					EmuApi.LoadStateFile(filename);
 				} else if(EmuApi.IsRunning() && (ext == "." + FileDialogHelper.MesenMovieExt || ext == "." + FileDialogHelper.BizHawkMovieExt || ext == "." + FileDialogHelper.GbaHawkMovieExt)) {
 					RecordApi.MoviePlay(filename);
 				} else {

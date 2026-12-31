@@ -56,9 +56,6 @@
 		<DataTemplate DataType="{x:Type vm:N64ConfigViewModel}">
 			<v:N64ConfigView />
 		</DataTemplate>
-		<DataTemplate DataType="{x:Type vm:Pc98ConfigViewModel}">
-			<v:Pc98ConfigView />
-		</DataTemplate>
 		<DataTemplate DataType="{x:Type vm:WsConfigViewModel}">
 			<v:WsConfigView />
 		</DataTemplate>
@@ -121,7 +118,7 @@
 				</TabItem.Header>
 			</TabItem>
 			
-			<TabItem Content="{Binding Nes}" IsVisible="{Binding !IsPc98Mode}">
+			<TabItem Content="{Binding Nes}">
 				<TabItem.Header>
 					<StackPanel Orientation="Horizontal">
 						<Image Source="/Assets/NesIcon.png" Margin="0 0 10 0" />
@@ -130,7 +127,7 @@
 				</TabItem.Header>
 			</TabItem>
 
-			<TabItem Content="{Binding Snes}" IsVisible="{Binding !IsPc98Mode}">
+			<TabItem Content="{Binding Snes}">
 				<TabItem.Header>
 					<StackPanel Orientation="Horizontal">
 						<Image Source="/Assets/SnesIcon.png" Margin="0 0 10 0" />
@@ -139,7 +136,7 @@
 				</TabItem.Header>
 			</TabItem>
 
-			<TabItem Content="{Binding Gameboy}" IsVisible="{Binding !IsPc98Mode}">
+			<TabItem Content="{Binding Gameboy}">
 				<TabItem.Header>
 					<StackPanel Orientation="Horizontal">
 						<Image Source="/Assets/GameboyIcon.png" Margin="0 0 10 0" />
@@ -148,7 +145,7 @@
 				</TabItem.Header>
 			</TabItem>
 
-			<TabItem Content="{Binding Gba}" IsVisible="{Binding !IsPc98Mode}">
+			<TabItem Content="{Binding Gba}">
 				<TabItem.Header>
 					<StackPanel Orientation="Horizontal">
 						<Image Source="/Assets/GbaIcon.png" Margin="0 0 10 0" />
@@ -157,7 +154,7 @@
 				</TabItem.Header>
 			</TabItem>
 
-			<TabItem Content="{Binding PcEngine}" IsVisible="{Binding !IsPc98Mode}">
+			<TabItem Content="{Binding PcEngine}">
 				<TabItem.Header>
 					<StackPanel Orientation="Horizontal">
 						<Image Source="/Assets/PceIcon.png" Margin="0 0 10 0" />
@@ -166,7 +163,7 @@
 				</TabItem.Header>
 			</TabItem>
 
-			<TabItem Content="{Binding Sms}" IsVisible="{Binding !IsPc98Mode}">
+			<TabItem Content="{Binding Sms}">
 				<TabItem.Header>
 					<StackPanel Orientation="Horizontal">
 						<Image Source="/Assets/SmsIcon.png" Margin="0 0 10 0" />
@@ -175,7 +172,7 @@
 				</TabItem.Header>
 			</TabItem>
 
-			<TabItem Content="{Binding Genesis}" IsVisible="{Binding !IsPc98Mode}">
+			<TabItem Content="{Binding Genesis}">
 				<TabItem.Header>
 					<StackPanel Orientation="Horizontal">
 						<Image Source="/Assets/GenesisIcon.png" Margin="0 0 10 0" />
@@ -184,7 +181,7 @@
 				</TabItem.Header>
 			</TabItem>
 
-			<TabItem Content="{Binding Ws}" IsVisible="{Binding !IsPc98Mode}">
+			<TabItem Content="{Binding Ws}">
 				<TabItem.Header>
 					<StackPanel Orientation="Horizontal">
 						<Image Source="/Assets/WsIcon.png" Margin="0 0 10 0" />
@@ -202,7 +199,7 @@
 				</TabItem.Header>
 			</TabItem>
 
-			<TabItem Content="{Binding OtherConsoles}" IsVisible="{Binding !IsPc98Mode}">
+			<TabItem Content="{Binding OtherConsoles}">
 				<TabItem.Header>
 					<StackPanel Orientation="Horizontal">
 						<Image Source="/Assets/Drive.png" Margin="0 0 10 0" />
@@ -211,15 +208,6 @@
 				</TabItem.Header>
 			</TabItem>
 			
-			<TabItem Content="{Binding Pc98}" IsVisible="{Binding IsPc98Mode}">
-				<TabItem.Header>
-					<StackPanel Orientation="Horizontal">
-						<Image Source="/Assets/Pc98Icon.png" Margin="0 0 10 0" />
-						<TextBlock VerticalAlignment="Center" Text="PC-98" />
-					</StackPanel>
-				</TabItem.Header>
-			</TabItem>
-
 			<TabItem IsEnabled="False" MinHeight="10">
 				<TabItem.Header>
 					<Rectangle Fill="{StaticResource MesenGrayBorderColor}" Height="1" />

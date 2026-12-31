@@ -66,14 +66,13 @@ internal static class TestRunner
 		DebugApi.ScriptErrorCallback onScriptError = (name, message) =>
 			Interlocked.CompareExchange(ref scriptError, $"Lua script '{name}': {message}", null);
 
-		bool pc98Mode = Program.InitialMode == StartupMode.Pc98;
-		EmuApi.InitDll(pc98Mode);
+		EmuApi.InitDll();
 		try {
 			if(commandLine.EnableStdout) {
 				ConfigApi.SetEmulationFlag(EmulationFlags.OutputToStdout, true);
 			}
 
-			ConfigManager.Config.ApplyConfig(pc98Mode);
+			ConfigManager.Config.ApplyConfig();
 			EmuApi.InitializeEmu(homeFolder, IntPtr.Zero, IntPtr.Zero, true, true, true, true);
 			EmuApi.Pause();
 			ConfigApi.SetEmulationFlag(EmulationFlags.ConsoleMode, true);
@@ -83,13 +82,8 @@ internal static class TestRunner
 				return ReportFailure($"Could not load ROM '{rom}'.");
 			}
 
-			if(EmuApi.GetRomInfo().SupportsDebugger) {
-				DebugWorkspaceManager.Load();
-				DebugApi.SetScriptErrorCallback(onScriptError);
-			} else if(commandLine.LuaScriptsToLoad.Count > 0) {
-				return ReportFailure("Lua scripts require an enabled debugger.");
-			}
-
+			DebugWorkspaceManager.Load();
+			DebugApi.SetScriptErrorCallback(onScriptError);
 			foreach(string luaScript in commandLine.LuaScriptsToLoad) {
 				string script;
 				try {

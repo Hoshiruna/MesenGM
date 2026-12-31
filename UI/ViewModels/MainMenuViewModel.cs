@@ -38,7 +38,7 @@ namespace Mesen.ViewModels
 		private bool IsFdsGame => RomInfo.Format == RomFormat.Fds;
 		private bool IsVsSystemGame => RomInfo.Format == RomFormat.VsSystem || RomInfo.Format == RomFormat.VsDualSystem;
 		private bool IsVsDualSystemGame => RomInfo.Format == RomFormat.VsDualSystem;
-		private IEnumerable<RecentItem> RecentItems => ConfigManager.Config.RecentFiles.ForCurrentMode();
+		private List<RecentItem> RecentItems => ConfigManager.Config.RecentFiles.Items;
 
 		public bool AutoPaused { get; set; } = false;
 
@@ -94,22 +94,12 @@ namespace Mesen.ViewModels
 
 		private void InitFileMenu(MainWindow wnd)
 		{
-			var items = new List<object> {
+			FileMenuItems = new List<object>() {
 				new MainMenuAction {
 					ActionType = ActionType.Open,
 					Shortcut = EmulatorShortcut.OpenFile,
 					OnClick = wnd.OpenFile
-				}
-			};
-			if(MainWindow.IsPc98Mode) {
-				items.Add(new MainMenuAction {
-					ActionType = ActionType.Custom,
-					CustomText = Pc98Text("start"),
-					OnClick = async () => await StartPc98(wnd)
-				});
-			}
-
-			items.AddRange(new List<object> {
+				},
 				new ContextMenuSeparator(),
 				new MainMenuAction() {
 					ActionType = ActionType.SaveState,
@@ -152,14 +142,13 @@ namespace Mesen.ViewModels
 
 				new MainMenuAction(EmulatorShortcut.LoadLastSession) {
 					ActionType = ActionType.LoadLastSession,
-					IsVisible = () => !MainWindow.IsPc98Session,
-					IsEnabled = () => MainWindow.GetLastSessionPath() != null
+					IsEnabled = () => File.Exists(FolderHelper.GetRecentGamePath(MainWindow.RomInfo))
 				},
 
 				new ContextMenuSeparator(),
 				new MainMenuAction() {
 					ActionType = ActionType.RecentFiles,
-					IsEnabled = () => RecentItems.Any(),
+					IsEnabled = () => ConfigManager.Config.RecentFiles.Items.Count > 0,
 					SubActions = new List<object>() {
 						GetRecentMenuItem(0),
 						GetRecentMenuItem(1),
@@ -175,20 +164,19 @@ namespace Mesen.ViewModels
 				},
 				new ContextMenuSeparator(),
 				new MainMenuAction(EmulatorShortcut.Exit) { ActionType = ActionType.Exit },
-			});
-			FileMenuItems = items;
+			};
 		}
 
 		private MainMenuAction GetRecentMenuItem(int index)
 		{
 			return new MainMenuAction() {
 				ActionType = ActionType.Custom,
-				DynamicText = () => RecentItems.ElementAtOrDefault(index)?.DisplayText ?? "",
-				CustomShortcutText = () => RecentItems.ElementAtOrDefault(index)?.ShortenedFolder ?? "",
-				IsVisible = () => RecentItems.ElementAtOrDefault(index) != null,
+				DynamicText = () => index < RecentItems.Count ? RecentItems[index].DisplayText : "",
+				CustomShortcutText = () => index < RecentItems.Count ? RecentItems[index].ShortenedFolder : "",
+				IsVisible = () => index < RecentItems.Count,
 				OnClick = () => {
-					if(RecentItems.ElementAtOrDefault(index) is RecentItem item) {
-						LoadRomHelper.LoadRom(item.RomFile, item.PatchFile);
+					if(index < RecentItems.Count) {
+						LoadRomHelper.LoadRom(RecentItems[index].RomFile, RecentItems[index].PatchFile);
 					}
 				}
 			};
@@ -230,9 +218,9 @@ namespace Mesen.ViewModels
 			};
 		}
 
-		private List<object> GetPowerActions()
+		private void InitGameMenu(MainWindow wnd)
 		{
-			var items = new List<object> {
+			GameMenuItems = new List<object>() {
 				new MainMenuAction(EmulatorShortcut.Pause) { ActionType = ActionType.Pause, IsVisible = () => !EmuApi.IsPaused() && !ConfigManager.Config.Preferences.PauseWhenInMenusAndConfig },
 				new MainMenuAction(EmulatorShortcut.Pause) { ActionType = ActionType.Resume, IsVisible = () => EmuApi.IsPaused() && !ConfigManager.Config.Preferences.PauseWhenInMenusAndConfig },
 				new MainMenuAction(EmulatorShortcut.Pause) {
@@ -248,26 +236,10 @@ namespace Mesen.ViewModels
 				new ContextMenuSeparator(),
 				new MainMenuAction(EmulatorShortcut.Reset) { ActionType = ActionType.Reset },
 				new MainMenuAction(EmulatorShortcut.PowerCycle) { ActionType = ActionType.PowerCycle },
-			};
-			if(!MainWindow.IsPc98Mode) {
-				items.Add(new MainMenuAction(EmulatorShortcut.ReloadRom) { ActionType = ActionType.ReloadRom });
-			}
-			items.Add(new ContextMenuSeparator());
-			items.Add(new MainMenuAction(EmulatorShortcut.PowerOff) { ActionType = ActionType.PowerOff });
-			return items;
-		}
+				new MainMenuAction(EmulatorShortcut.ReloadRom) { ActionType = ActionType.ReloadRom },
+				new ContextMenuSeparator(),
+				new MainMenuAction(EmulatorShortcut.PowerOff) { ActionType = ActionType.PowerOff },
 
-		private void InitGameMenu(MainWindow wnd)
-		{
-			var items = GetPowerActions();
-			if(MainWindow.IsPc98Mode) {
-				items.Add(new ContextMenuSeparator());
-				items.AddRange(GetPc98DriveMenus(wnd));
-				GameMenuItems = items;
-				return;
-			}
-
-			items.AddRange(new List<object> {
 				new ContextMenuSeparator() { IsVisible = () => IsGameRunning && RomInfo.ConsoleType != ConsoleType.Gameboy && RomInfo.Format != RomFormat.GameGear && RomInfo.ConsoleType != ConsoleType.Gba },
 				new MainMenuAction() {
 					ActionType = ActionType.GameConfig,
@@ -330,8 +302,7 @@ namespace Mesen.ViewModels
 						},
 					}
 				},
-			});
-			GameMenuItems = items;
+			};
 		}
 
 		private MainMenuAction GetFdsInsertDiskItem(int diskSide)
@@ -394,7 +365,7 @@ namespace Mesen.ViewModels
 
 		private void InitOptionsMenu(MainWindow wnd)
 		{
-			var items = new List<object> {
+			OptionsMenuItems = new List<object>() {
 				new MainMenuAction() {
 					ActionType = ActionType.Speed,
 					SubActions = new List<object> {
@@ -505,7 +476,10 @@ namespace Mesen.ViewModels
 				new MainMenuAction() {
 					ActionType = ActionType.Region,
 					IsEnabled = () => IsGameRunning,
-					IsVisible = () => !MainWindow.IsPc98Mode && (!IsGameRunning || RomInfo.ConsoleType is not (ConsoleType.Gameboy or ConsoleType.Gba)),
+					IsVisible = () => (
+						!IsGameRunning ||
+						MainWindow.RomInfo.ConsoleType != ConsoleType.Gameboy && MainWindow.RomInfo.ConsoleType != ConsoleType.Gba
+					),
 					SubActions = new List<object>() {
 						GetRegionMenuItem(ConsoleRegion.Auto),
 						GetPcEngineModelMenuItem(PceConsoleType.Auto),
@@ -560,25 +534,8 @@ namespace Mesen.ViewModels
 					OnClick = () => OpenConfig(wnd, ConfigWindowTab.Video)
 				},
 
-				new ContextMenuSeparator()
-			};
-			items.AddRange(MainWindow.IsPc98Mode ? GetPc98Settings(wnd) : GetConsoleSettings(wnd));
-			items.Add(new ContextMenuSeparator());
-			items.Add(new MainMenuAction {
-				ActionType = ActionType.Preferences,
-				OnClick = () => OpenConfig(wnd, ConfigWindowTab.Preferences)
-			});
+				new ContextMenuSeparator(),
 
-			MainMenuAction? shaderMenu = InitShaderMenu(wnd);
-			if(shaderMenu != null) {
-				items.Insert(3, shaderMenu);
-			}
-			OptionsMenuItems = items;
-		}
-
-		private List<object> GetConsoleSettings(MainWindow wnd)
-		{
-			return new List<object> {
 				new MainMenuAction() {
 					ActionType = ActionType.Nes,
 					OnClick = () => OpenConfig(wnd, ConfigWindowTab.Nes)
@@ -619,8 +576,19 @@ namespace Mesen.ViewModels
 				new MainMenuAction() {
 					ActionType = ActionType.OtherConsoles,
 					OnClick = () => OpenConfig(wnd, ConfigWindowTab.OtherConsoles)
+				},
+				new ContextMenuSeparator(),
+
+				new MainMenuAction() {
+					ActionType = ActionType.Preferences,
+					OnClick = () => OpenConfig(wnd, ConfigWindowTab.Preferences)
 				}
 			};
+
+			MainMenuAction? shaderMenu = InitShaderMenu(wnd);
+			if(shaderMenu != null) {
+				OptionsMenuItems.Insert(3, shaderMenu);
+			}
 		}
 
 		private MainMenuAction GetAspectRatioMenuItem(VideoAspectRatio aspectRatio)
@@ -847,9 +815,9 @@ namespace Mesen.ViewModels
 			};
 		}
 
-		private List<object> GetConsoleTools(MainWindow wnd)
+		private void InitToolMenu(MainWindow wnd)
 		{
-			return new List<object> {
+			ToolsMenuItems = new List<object>() {
 				new MainMenuAction() {
 					ActionType = ActionType.Cheats,
 					IsEnabled = () => IsGameRunning && MainWindow.RomInfo.ConsoleType.SupportsCheats(),
@@ -868,14 +836,9 @@ namespace Mesen.ViewModels
 
 				GetMoviesMenu(wnd),
 				GetNetPlayMenu(wnd),
-				new ContextMenuSeparator()
-			};
-		}
 
-		private void InitToolMenu(MainWindow wnd)
-		{
-			var items = MainWindow.IsPc98Mode ? new List<object>() : GetConsoleTools(wnd);
-			items.AddRange(new List<object> {
+				new ContextMenuSeparator(),
+
 				GetSoundRecorderMenu(wnd),
 				GetVideoRecorderMenu(wnd),
 
@@ -920,8 +883,7 @@ namespace Mesen.ViewModels
 						ApplicationHelper.GetOrCreateUniqueWindow(wnd, () => new SaveSpcFileWindow());
 					}
 				},
-			});
-			ToolsMenuItems = items;
+			};
 		}
 
 		private MainMenuAction GetVideoRecorderMenu(MainWindow wnd)
@@ -1044,13 +1006,7 @@ namespace Mesen.ViewModels
 					ActionType = ActionType.OpenDebugger,
 					Shortcut = () => ConfigManager.Config.Debug.Shortcuts.Get(DebuggerShortcut.OpenDebugger),
 					IsEnabled = canDebugGame,
-					OnClick = () => {
-						if(MainWindow.IsPc98Mode) {
-							DebugWindowManager.GetOrOpenDebugWindow(() => new Pc98DebuggerWindow());
-						} else {
-							DebuggerWindow.GetOrOpenWindow(MainWindow.RomInfo.ConsoleType.GetMainCpuType());
-						}
-					}
+					OnClick = () => DebuggerWindow.GetOrOpenWindow(MainWindow.RomInfo.ConsoleType.GetMainCpuType())
 				},
 				new ContextMenuAction() {
 					ActionType = ActionType.Custom,
@@ -1280,11 +1236,6 @@ namespace Mesen.ViewModels
 				}
 			};
 
-			if(MainWindow.IsPc98Mode) {
-				DebugMenuItems = DebugMenuItems.OfType<ContextMenuAction>()
-					.Where(action => action.ActionType is ActionType.OpenDebugger or ActionType.OpenDebugSettings or ActionType.OpenMcpServer)
-					.Cast<object>().ToList();
-			}
 			DebugShortcutManager.RegisterActions(wnd, DebugMenuItems);
 		}
 
@@ -1454,7 +1405,7 @@ namespace Mesen.ViewModels
 
 		public bool UpdateNetplayMenu()
 		{
-			if(MainWindow.IsPc98Mode || (!NetplayApi.IsServerRunning() && !NetplayApi.IsConnected())) {
+			if(!NetplayApi.IsServerRunning() && !NetplayApi.IsConnected()) {
 				return false;
 			}
 

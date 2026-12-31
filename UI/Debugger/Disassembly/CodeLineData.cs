@@ -110,7 +110,7 @@ namespace Mesen.Debugger
 			}
 		}
 
-		public bool HasAddress => (Address >= 0 || (CpuType == CpuType.I386 && OpSize > 0)) && !IsAddressHidden;
+		public bool HasAddress => Address >= 0 && !IsAddressHidden;
 
 		public CodeLineData(CpuType cpuType)
 		{

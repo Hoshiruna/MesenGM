@@ -52,7 +52,7 @@ namespace Mesen.Utilities
 		{
 			var config = ConfigManager.Config;
 			string? preferred = config.Preferences.OverrideGameFolder ? config.Preferences.GameFolder : null;
-			string? lastFolder = config.RecentFiles.ForCurrentMode().FirstOrDefault()?.RomFile.Folder;
+			string? lastFolder = config.RecentFiles.Items.FirstOrDefault()?.RomFile.Folder;
 			if(string.IsNullOrEmpty(preferred) && string.IsNullOrEmpty(lastFolder)) {
 				return null;
 			}
@@ -66,10 +66,9 @@ namespace Mesen.Utilities
 			}
 		}
 
-		public static async Task<string?> OpenGameFile(Window? parent, params string[] extensions)
+		public static async Task<string?> OpenGameFile(Window owner)
 		{
-			Window? owner = parent ?? ApplicationHelper.GetMainWindow();
-			if(_gamePickerPending || owner == null || !owner.IsVisible) {
+			if(_gamePickerPending || !owner.IsVisible) {
 				return null;
 			}
 
@@ -77,14 +76,8 @@ namespace Mesen.Utilities
 			try {
 				// Let the menu close and restore focus before showing the native picker.
 				await Dispatcher.Yield(DispatcherPriority.Input);
-				string? folder = null;
-				if(OperatingSystem.IsWindows() || extensions.Contains(RomExt)) {
-					folder = await GetGameFolderAsync();
-				}
-				if(OperatingSystem.IsWindows() && App.IsPc98Mode) {
-					folder ??= ConfigManager.HomeFolder;
-				}
-				return owner.IsVisible ? await OpenFile(folder, owner, extensions) : null;
+				string? folder = await GetGameFolderAsync();
+				return owner.IsVisible ? await OpenFile(folder, owner, RomExt) : null;
 			} finally {
 				_gamePickerPending = false;
 			}
@@ -99,11 +92,7 @@ namespace Mesen.Utilities
 			try {
 				List<FilePickerFileType> filter = new List<FilePickerFileType>();
 				foreach(string ext in extensions) {
-					if(ext == RomExt && App.IsPc98Mode) {
-						filter.Add(new FilePickerFileType("PC-98 disk images") {
-							Patterns = Pc98Drives.BootFormats.Select(format => "*." + format).ToArray()
-						});
-					} else if(ext == RomExt) {
+					if(ext == FileDialogHelper.RomExt) {
 						List<string> patterns = new() {
 							"*.sfc", "*.fig", "*.smc", "*.bs", "*.st", "*.spc",
 							"*.nes", "*.fds", "*.qd", "*.unif", "*.unf", "*.studybox", "*.nsf", "*.nsfe",

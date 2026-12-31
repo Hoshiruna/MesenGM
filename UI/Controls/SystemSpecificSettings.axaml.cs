@@ -21,7 +21,6 @@ namespace Mesen.Controls
 		public SystemSpecificSettings()
 		{
 			InitializeComponent();
-			IsVisible = !App.IsPc98Mode;
 		}
 
 		private void InitializeComponent()

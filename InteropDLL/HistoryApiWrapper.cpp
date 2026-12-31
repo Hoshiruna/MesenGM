@@ -33,8 +33,7 @@ extern "C"
 {
 	DllExport bool __stdcall HistoryViewerEnabled()
 	{
-		// The viewer creates a second machine, which the PC-98 hardware cannot bind.
-		return _emu->GetConsoleType() != ConsoleType::Pc98 && _emu->GetRewindManager()->HasHistory();
+		return _emu->GetRewindManager()->HasHistory();
 	}
 
 	DllExport void __stdcall HistoryViewerRelease()

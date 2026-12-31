@@ -1,7 +1,6 @@
 #pragma once
 #include "pch.h"
 #include <deque>
-#include <future>
 #include "Shared/Interfaces/INotificationListener.h"
 #include "Shared/RewindData.h"
 #include "Shared/Interfaces/IInputProvider.h"
@@ -55,7 +54,6 @@ private:
 	deque<RewindData> _historyBackup;
 	RewindData _currentHistory = {};
 	vector<uint8_t> _snapshotBuffer;
-	std::future<bool> _compression;
 
 	RewindState _rewindState = RewindState::Stopped;
 	int32_t _framesToFastForward = 0;
@@ -67,7 +65,6 @@ private:
 
 	void AddHistoryBlock();
 	bool CompressSnapshot();
-	bool FinishCompression();
 	void PopHistory();
 
 	void Start(bool forDebugger);

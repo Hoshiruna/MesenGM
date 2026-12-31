@@ -15,9 +15,6 @@ namespace Mesen.Config
 		public List<RecentItem> Items { get; set; } = new List<RecentItem>();
 		public List<string> Shaders { get; set; } = new List<string>();
 
-		public IEnumerable<RecentItem> ForCurrentMode() =>
-			Items.Where(item => Pc98Drives.IsBootImage(item.RomFile.FileName) == App.IsPc98Mode);
-
 		public void AddRecentFile(ResourcePath romFile, ResourcePath? patchFile)
 		{
 			if(patchFile.HasValue && string.IsNullOrWhiteSpace(patchFile)) {
@@ -31,8 +28,8 @@ namespace Mesen.Config
 			RecentItem recentItem = new RecentItem { RomFile = romFile, PatchFile = patchFile };
 
 			Items.Insert(0, recentItem);
-			if(ForCurrentMode().ElementAtOrDefault(MaxRecentFiles) is RecentItem oldest) {
-				Items.Remove(oldest);
+			if(Items.Count > RecentItems.MaxRecentFiles) {
+				Items.RemoveAt(RecentItems.MaxRecentFiles);
 			}
 		}
 

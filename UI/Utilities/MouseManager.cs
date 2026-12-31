@@ -33,9 +33,7 @@ namespace Mesen.Utilities
 
 		private int _prevPositionX;
 		private int _prevPositionY;
-		private bool _middleButtonWasDown;
 		private bool _mouseCaptured = false;
-		public bool IsMouseCaptured => _mouseCaptured;
 		private bool _closeMenuPending = false;
 		private DateTime _lastMouseMove = DateTime.Now;
 
@@ -63,20 +61,11 @@ namespace Mesen.Utilities
 				ReleaseMouse();
 			}
 
-			SystemMouseState mouseState = InputApi.GetSystemMouseState(GetRendererHandle());
-			bool middlePressed = mouseState.MiddleButton && !_middleButtonWasDown;
-			_middleButtonWasDown = mouseState.MiddleButton;
-
 			if(MainWindowViewModel.Instance.RecentGames.Visible) {
 				return;
 			}
 
-			bool isPc98 = MainWindowViewModel.Instance.IsPc98;
-			if(isPc98 && _mouseCaptured && middlePressed) {
-				ReleaseMouse();
-				return;
-			}
-
+			SystemMouseState mouseState = InputApi.GetSystemMouseState(GetRendererHandle());
 			PixelPoint rendererTopLeft = _wnd.Renderer.PointToScreen(new Point());
 			PixelRect rendererScreenRect = new PixelRect(rendererTopLeft, PixelSize.FromSize(_wnd.Renderer.Bounds.Size, LayoutHelper.GetLayoutScale(_wnd) / InputApi.GetPixelScale()));
 			PixelPoint mousePos = new PixelPoint(mouseState.XPosition, mouseState.YPosition);
@@ -114,14 +103,8 @@ namespace Mesen.Utilities
 
 			if(rendererScreenRect.Contains(mousePos)) {
 				bool anyButtonDown = mouseState.LeftButton || mouseState.RightButton || mouseState.MiddleButton || mouseState.Button4 || mouseState.Button5;
-				if(isPc98 ? middlePressed : anyButtonDown) {
+				if(anyButtonDown) {
 					CaptureMouse();
-				}
-
-				if(isPc98 && !_mouseCaptured) {
-					SetMouseOffScreen();
-					SetMouseCursor(CursorImage.Arrow);
-					return;
 				}
 
 				//Send mouse state to emulation core
@@ -130,7 +113,7 @@ namespace Mesen.Utilities
 
 				InputApi.SetKeyState(LeftMouseButtonKeyCode, mouseState.LeftButton);
 				InputApi.SetKeyState(RightMouseButtonKeyCode, mouseState.RightButton);
-				InputApi.SetKeyState(MiddleMouseButtonKeyCode, !isPc98 && mouseState.MiddleButton);
+				InputApi.SetKeyState(MiddleMouseButtonKeyCode, mouseState.MiddleButton);
 				InputApi.SetKeyState(MouseButton4KeyCode, mouseState.Button4);
 				InputApi.SetKeyState(MouseButton5KeyCode, mouseState.Button5);
 
@@ -203,10 +186,6 @@ namespace Mesen.Utilities
 					return false;
 				}
 
-				if(MainWindowViewModel.Instance.IsPc98) {
-					return MainWindowViewModel.Instance.Pc98Settings.Mouse;
-				}
-
 				return InputApi.HasControlDevice(ControllerType.SnesMouse) ||
 					InputApi.HasControlDevice(ControllerType.SuborMouse) ||
 					InputApi.HasControlDevice(ControllerType.FamicomArkanoidController) ||
@@ -256,8 +235,7 @@ namespace Mesen.Utilities
 				PixelRect rendererScreenRect = new PixelRect(topLeft, PixelSize.FromSize(_wnd.Renderer.Bounds.Size, LayoutHelper.GetLayoutScale(_wnd)));
 
 				if(InputApi.CaptureMouse(topLeft.X, topLeft.Y, rendererScreenRect.Width, rendererScreenRect.Height, GetRendererHandle())) {
-					string message = MainWindowViewModel.Instance.IsPc98 ? "Pc98MouseCaptured" : "MouseModeEnabled";
-					DisplayMessageHelper.DisplayMessage("Input", ResourceHelper.GetMessage(message));
+					DisplayMessageHelper.DisplayMessage("Input", ResourceHelper.GetMessage("MouseModeEnabled"));
 					_mouseCaptured = true;
 				}
 			}
@@ -268,10 +246,6 @@ namespace Mesen.Utilities
 			if(_mouseCaptured) {
 				_mouseCaptured = false;
 				InputApi.ReleaseMouse();
-				if(MainWindowViewModel.Instance.IsPc98) {
-					SetMouseOffScreen();
-					SetMouseCursor(CursorImage.Arrow);
-				}
 			}
 		}
 

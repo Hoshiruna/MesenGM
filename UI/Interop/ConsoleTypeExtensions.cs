@@ -16,7 +16,6 @@ namespace Mesen.Interop
 				ConsoleType.Ws => CpuType.Ws,
 				ConsoleType.Genesis => CpuType.GenesisM68K,
 				ConsoleType.N64 => CpuType.Vr4300,
-				ConsoleType.Pc98 => CpuType.I386,
 				_ => throw new Exception("Invalid type")
 			};
 		}
@@ -28,7 +27,6 @@ namespace Mesen.Interop
 				ConsoleType.Ws => false,
 				ConsoleType.Genesis => false,
 				ConsoleType.N64 => false,
-				ConsoleType.Pc98 => false,
 				_ => true
 			};
 		}

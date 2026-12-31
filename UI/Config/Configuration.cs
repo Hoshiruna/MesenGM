@@ -12,7 +12,6 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace Mesen.Config
 {
@@ -36,7 +35,6 @@ namespace Mesen.Config
 		[ObservableProperty] public partial SmsConfig Sms { get; set; } = new();
 		[ObservableProperty] public partial CvConfig Cv { get; set; } = new();
 		[ObservableProperty] public partial GbaConfig Gba { get; set; } = new();
-		[ObservableProperty] public partial Pc98Config Pc98 { get; set; } = new();
 		[ObservableProperty] public partial WsConfig Ws { get; set; } = new();
 		[ObservableProperty] public partial GenesisConfig Genesis { get; set; } = new();
 		[ObservableProperty] public partial N64Config N64 { get; set; } = new();
@@ -52,10 +50,6 @@ namespace Mesen.Config
 		[ObservableProperty] public partial HistoryViewerConfig HistoryViewer { get; set; } = new();
 		[ObservableProperty] public partial MainWindowConfig MainWindow { get; set; } = new();
 		[ObservableProperty] public partial McpServerConfig McpServer { get; set; } = new();
-
-		[JsonPropertyName("Pc98Profiles")]
-		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-		public LegacyPc98Profile[]? LegacyPc98Profiles { get; set; }
 
 		public DefaultKeyMappingType DefaultKeyMappings { get; set; } = DefaultKeyMappingType.Xbox | DefaultKeyMappingType.ArrowKeys;
 
@@ -87,28 +81,22 @@ namespace Mesen.Config
 			Serialize(ConfigManager.ConfigFile);
 		}
 
-		public void ApplyConfig() => ApplyConfig(App.IsPc98Mode);
-
-		public void ApplyConfig(bool pc98Mode)
+		public void ApplyConfig()
 		{
 			Video.ApplyConfig();
 			Audio.ApplyConfig();
 			Input.ApplyConfig();
 			Emulation.ApplyConfig();
-			if(pc98Mode) {
-				Pc98.ApplyConfig();
-			} else {
-				Gameboy.ApplyConfig();
-				Gba.ApplyConfig();
-				PcEngine.ApplyConfig();
-				Nes.ApplyConfig();
-				Snes.ApplyConfig();
-				Sms.ApplyConfig();
-				Cv.ApplyConfig();
-				Ws.ApplyConfig();
-				Genesis.ApplyConfig();
-				N64.ApplyConfig();
-			}
+			Gameboy.ApplyConfig();
+			Gba.ApplyConfig();
+			PcEngine.ApplyConfig();
+			Nes.ApplyConfig();
+			Snes.ApplyConfig();
+			Sms.ApplyConfig();
+			Cv.ApplyConfig();
+			Ws.ApplyConfig();
+			Genesis.ApplyConfig();
+			N64.ApplyConfig();
 			Preferences.ApplyConfig();
 			AudioPlayer.ApplyConfig();
 			Debug.ApplyConfig();
@@ -177,14 +165,6 @@ namespace Mesen.Config
 				N64.InitializeDefaults();
 			}
 
-			if(ConfigUpgrade < (int)ConfigUpgradeHint.Pc98Input) {
-				Pc98.InitializeDefaults();
-			}
-
-			if(ConfigUpgrade < (int)ConfigUpgradeHint.SinglePc98Machine) {
-				UpgradePc98Settings();
-			}
-
 			if(ConfigUpgrade < (int)ConfigUpgradeHint.WindowsAudioLatency) {
 				//Set audio back down to 30ms when upgrading from DirectSound to WASAPI
 				if(OperatingSystem.IsWindows()) {
@@ -194,27 +174,6 @@ namespace Mesen.Config
 
 			ConfigUpgrade = (int)ConfigUpgradeHint.NextValue - 1;
 			Version = EmuApi.GetMesenVersion().ToString(3);
-		}
-
-		private void UpgradePc98Settings()
-		{
-			// The old machine list didn't record which entry was last used.
-			if(LegacyPc98Profiles?.FirstOrDefault() is { } machine) {
-				Pc98 = machine.Settings;
-				Pc98.Drives = machine.Drives;
-				Pc98.LegacyStorageId = machine.Id;
-				if(ConfigManager.DisableSaveSettings) {
-					return;
-				}
-
-				try {
-					BackupSettings(ConfigManager.ConfigFile);
-				} catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {
-					// Keep the original list in settings.json if we can't back it up.
-					return;
-				}
-			}
-			LegacyPc98Profiles = null;
 		}
 
 		public void InitializeDefaults()
@@ -230,7 +189,6 @@ namespace Mesen.Config
 				Ws.InitializeDefaults(DefaultKeyMappings);
 				Genesis.InitializeDefaults(DefaultKeyMappings);
 				N64.InitializeDefaults();
-				Pc98.InitializeDefaults();
 				ConfigUpgrade = (int)ConfigUpgradeHint.NextValue - 1;
 			}
 			Preferences.InitializeDefaultShortcuts();
@@ -412,8 +370,6 @@ namespace Mesen.Config
 		WindowsAudioLatency,
 		GenesisInput,
 		N64Input,
-		Pc98Input,
-		SinglePc98Machine,
 		NextValue,
 	}
 }

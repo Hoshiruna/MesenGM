@@ -420,7 +420,6 @@ namespace Mesen.Config
 		GenesisController,
 		GenesisController6Buttons,
 		N64Controller,
-		Pc98Input,
 	}
 
 	public static class ControllerTypeExtensions

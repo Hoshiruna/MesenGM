@@ -28,7 +28,6 @@ namespace Mesen.Interop
 		[DllImport(DllPath)] public static extern void SetSnesConfig(InteropSnesConfig config);
 		[DllImport(DllPath)] public static extern void SetSmsConfig(InteropSmsConfig config);
 		[DllImport(DllPath)] public static extern void SetCvConfig(InteropCvConfig config);
-		[DllImport(DllPath)] public static extern void SetPc98Config(InteropPc98Config config, [MarshalAs(UnmanagedType.LPUTF8Str)] string storageId);
 		[DllImport(DllPath)] public static extern void SetWsConfig(InteropWsConfig config);
 		[DllImport(DllPath)] public static extern void SetGenesisConfig(InteropGenesisConfig config);
 		[DllImport(DllPath)] public static extern void SetN64Config(InteropN64Config config);

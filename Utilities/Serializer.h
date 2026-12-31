@@ -261,30 +261,6 @@ public:
 		return !s.HasError();
 	}
 
-	void ReserveAdditional(size_t size) { _data.reserve(_data.size() + size); }
-
-	// A device stream may need to backfill headers before its final size is known.
-	template<typename Writer>
-	uint32_t AppendBinary(const char* name, Writer write)
-	{
-		string key = GetKey(name, -1);
-		CheckDuplicateKey(key);
-		_data.insert(_data.end(), key.begin(), key.end());
-		_data.push_back(0);
-		const size_t lengthOffset = _data.size();
-		WriteValue(uint32_t { 0 });
-		const size_t start = _data.size();
-		if(!write(_data)) {
-			SetErrorFlag();
-			return 0;
-		}
-		const uint32_t size = static_cast<uint32_t>(_data.size() - start);
-		for(size_t i = 0; i < sizeof(size); i++) {
-			_data[lengthOffset + i] = static_cast<uint8_t>(size >> (8 * i));
-		}
-		return size;
-	}
-
 	void SetErrorFlag() { _hasError = true; }
 	bool HasError() { return _hasError; }
 
@@ -533,12 +509,6 @@ public:
 		}
 	}
 
-	uint32_t GetStoredSize(const char* name)
-	{
-		auto value = _values.find(GetKey(name, -1));
-		return value == _values.end() ? 0 : value->second.Size;
-	}
-
 	bool ContainsKey(const char* name)
 	{
 		string key = GetKey(name, -1);
@@ -558,7 +528,7 @@ public:
 	void PushNamePrefix(const char* name, int index = -1);
 	void PopNamePrefix();
 	void SaveTo(ostream& file, int compressionLevel = 1);
-	bool LoadFrom(istream& file, uint32_t sizeLimit = 0);
+	bool LoadFrom(istream& file);
 	void LoadFromMap(unordered_map<string, SerializeMapValue>& map);
 };
 

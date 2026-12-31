@@ -141,7 +141,7 @@ namespace Mesen.Debugger.Utilities
 				),
 				(JsonNode)MakeToolDef(
 					"get_cpu_state",
-					"Read CPU registers for SNES, NES, Game Boy, Mega Drive, or PC-98. Other CPUs return the program counter.",
+					"Read CPU registers for SNES, NES, Game Boy, or Mega Drive. Other CPUs return the program counter.",
 					new JsonObject {
 						["type"] = "object",
 						["properties"] = new JsonObject {
@@ -246,7 +246,7 @@ namespace Mesen.Debugger.Utilities
 				),
 				(JsonNode)MakeToolDef(
 					"get_disassembly",
-					"Disassemble code around an address, defaulting to the program counter. PC-98 decodes forward from the linear address in the current code segment.",
+					"Disassemble code around an address. Omit address to center the result on the current program counter.",
 					new JsonObject {
 						["type"] = "object",
 						["properties"] = new JsonObject {
@@ -400,12 +400,11 @@ namespace Mesen.Debugger.Utilities
 				RomInfo romInfo = EnsureRomLoaded();
 				return toolName switch {
 					"debugger_status" => ToolSuccess(id, GetDebuggerStatus()),
-					"get_rom_info" => ToolSuccess(id, GetRomInfo(romInfo)),
-					"get_screen" => GetScreen(id, arguments),
-					_ when romInfo.SupportsDebugger == false => ToolError(id, $"The debugger is disabled for {romInfo.ConsoleType}."),
+					"get_rom_info" => ToolSuccess(id, GetRomInfo()),
 					"get_cpu_state" => ToolSuccess(id, GetCpuState(arguments)),
 					"get_ppu_state" => ToolSuccess(id, GetPpuState(arguments)),
 					"get_genesis_vdp_state" => ToolSuccess(id, GetGenesisVdpState(romInfo.ConsoleType, arguments)),
+					"get_screen" => GetScreen(id, arguments),
 					"get_memory_range" => ToolSuccess(id, GetMemoryRange(arguments)),
 					"search_memory" => ToolSuccess(id, SearchMemory(arguments)),
 					"set_memory" => ToolSuccess(id, SetMemory(arguments)),
@@ -439,8 +438,9 @@ namespace Mesen.Debugger.Utilities
 			};
 		}
 
-		private static JsonObject GetRomInfo(RomInfo romInfo)
+		private static JsonObject GetRomInfo()
 		{
+			RomInfo romInfo = EmuApi.GetRomInfo();
 			JsonArray cpuTypes = new();
 			foreach(CpuType cpuType in romInfo.CpuTypes) {
 				cpuTypes.Add((JsonNode)new JsonObject {
@@ -451,7 +451,7 @@ namespace Mesen.Debugger.Utilities
 			}
 
 			JsonArray memoryTypes = new();
-			if(romInfo.SupportsDebugger) {
+			if(romInfo.Format != RomFormat.Unknown) {
 				foreach(MemoryType memoryType in Enum.GetValues<MemoryType>()) {
 					int size = memoryType == MemoryType.None ? 0 : DebugApi.GetMemorySize(memoryType);
 					if(size > 0) {
@@ -478,34 +478,6 @@ namespace Mesen.Debugger.Utilities
 		{
 			CpuType cpuType = GetCpuType(arguments);
 			switch(cpuType) {
-				case CpuType.I386: {
-					Pc98DebugApi.Read(out Pc98CpuState state);
-					return new JsonObject {
-						["cpu_type"] = (int)cpuType,
-						["cpu_type_name"] = cpuType.ToString(),
-						["EAX"] = state.Eax,
-						["EBX"] = state.Ebx,
-						["ECX"] = state.Ecx,
-						["EDX"] = state.Edx,
-						["ESI"] = state.Esi,
-						["EDI"] = state.Edi,
-						["ESP"] = state.Esp,
-						["EBP"] = state.Ebp,
-						["EIP"] = state.Eip,
-						["CS"] = state.Cs,
-						["DS"] = state.Ds,
-						["ES"] = state.Es,
-						["FS"] = state.Fs,
-						["GS"] = state.Gs,
-						["SS"] = state.Ss,
-						["EFLAGS"] = state.Eflags,
-						["CS_BASE"] = state.CsBase,
-						["CR0"] = state.Cr0,
-						["PC"] = state.Pc,
-						["cycle_count"] = state.Cycles
-					};
-				}
-
 				case CpuType.Snes: {
 					SnesCpuState state = DebugApi.GetCpuState<SnesCpuState>(cpuType);
 					return new JsonObject {
@@ -967,27 +939,6 @@ namespace Mesen.Debugger.Utilities
 		{
 			CpuType cpuType = GetCpuType(arguments);
 			int lineCount = OptionalInt(arguments, "line_count", 20, 1, 100);
-			if(cpuType == CpuType.I386) {
-				long start = arguments?["address"]?.GetValue<long>() ?? -1;
-				if(start < -1 || start > UInt32.MaxValue) {
-					throw new ArgumentException("Address is outside the 32-bit address space.");
-				}
-				Pc98DebugApi.Line[] listing = Pc98DebugApi.Read(out Pc98CpuState state, start, lineCount);
-				JsonArray rows = new();
-				foreach(var row in listing) {
-					rows.Add((JsonNode)new JsonObject {
-						["address"] = row.Address,
-						["text"] = row.Text,
-						["bytes"] = row.Bytes,
-						["size"] = row.Size
-					});
-				}
-				return new JsonObject {
-					["cpu_type"] = (int)cpuType,
-					["current_pc"] = state.Pc,
-					["lines"] = rows
-				};
-			}
 			uint currentPc = DebugApi.GetProgramCounter(cpuType, IsGenesisCpu(cpuType));
 			uint address = arguments?["address"] == null
 				? currentPc
@@ -1171,22 +1122,13 @@ namespace Mesen.Debugger.Utilities
 				int startAddress = RequiredInt(value, "address", 0, Int32.MaxValue);
 				int endAddress = OptionalInt(value, "end_address", startAddress, startAddress, Int32.MaxValue);
 				long breakpointLength = (long)endAddress - startAddress + 1;
+				ValidateMemoryRange(memoryType, startAddress, breakpointLength);
+
 				int typeValue = OptionalInt(value, "type", (int)BreakpointTypeFlags.Execute, 1, 15);
 				BreakpointTypeFlags type = (BreakpointTypeFlags)typeValue;
 				BreakpointTypeFlags allowed = BreakpointTypeFlags.Read | BreakpointTypeFlags.Write | BreakpointTypeFlags.Execute | BreakpointTypeFlags.Forbid;
 				if((type & ~allowed) != 0) {
 					throw new ArgumentException($"Breakpoint {index} has unsupported type flags.");
-				}
-
-				if(cpuType == CpuType.I386 && memoryType != MemoryType.Pc98Memory && memoryType != MemoryType.Pc98Port) {
-					throw new ArgumentException("Use the PC-98 low-memory or port region for breakpoints.");
-				}
-				if(memoryType == MemoryType.Pc98Port && (type & BreakpointTypeFlags.Execute) != 0) {
-					throw new ArgumentException("An I/O port cannot have an execution breakpoint.");
-				}
-				// Execute addresses are linear. Data watchpoints are limited to the exposed physical region.
-				if(memoryType != MemoryType.Pc98Memory || type != BreakpointTypeFlags.Execute) {
-					ValidateMemoryRange(memoryType, startAddress, breakpointLength);
 				}
 
 				byte[] conditionBuffer = new byte[1000];
@@ -1230,9 +1172,6 @@ namespace Mesen.Debugger.Utilities
 
 			if(IsGenesisCpu(cpuType)) {
 				ValidateGenesisStep(cpuType, stepType, count);
-			}
-			if(cpuType == CpuType.I386 && stepType != StepType.Step && stepType != StepType.PpuFrame) {
-				throw new ArgumentException("PC-98 supports instruction and frame stepping.");
 			}
 			DebugApi.Step(cpuType, count, stepType);
 			return new JsonObject {

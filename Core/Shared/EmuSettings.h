@@ -34,8 +34,6 @@ private:
 	WsConfig _ws;
 	GenesisConfig _genesis;
 	shared_ptr<const N64Config> _n64 = std::make_shared<N64Config>();
-	Pc98Config _pc98;
-	string _pc98StorageId;
 
 	atomic<uint32_t> _flags;
 	atomic<uint64_t> _debuggerFlags;
@@ -50,7 +48,6 @@ private:
 
 	SimpleLock _updateShortcutsLock;
 	SimpleLock _shaderCfgLock;
-	SimpleLock _pc98Lock;
 
 	void ProcessString(string& str, const char** strPointer);
 
@@ -103,10 +100,6 @@ public:
 
 	void SetCvConfig(CvConfig& config);
 	CvConfig& GetCvConfig();
-
-	void SetPc98Config(const Pc98Config& config, const string& storageId);
-	Pc98Config GetPc98Config();
-	string GetPc98StorageId();
 
 	void SetWsConfig(WsConfig& config);
 	WsConfig& GetWsConfig();

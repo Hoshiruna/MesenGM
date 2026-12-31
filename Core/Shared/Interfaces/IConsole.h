@@ -54,15 +54,8 @@ public:
 
 	virtual LoadRomResult LoadRom(VirtualFile& romFile) = 0;
 
-	// Systems with removable media can reboot from their current drives.
-	virtual LoadRomResult PowerCycle(unique_ptr<IConsole>& replacement) { return LoadRomResult::UnknownType; }
-
 	virtual void RunFrame() = 0;
 
-	virtual bool SupportsSaveStates() { return true; }
-	virtual bool SupportsRewind() { return SupportsSaveStates(); }
-	virtual bool SupportsRunAhead() { return true; }
-	virtual uint32_t GetStateSizeLimit() { return 0; }
 	virtual void SaveBattery() = 0;
 
 	virtual ShortcutState IsShortcutAllowed(EmulatorShortcut shortcut, uint32_t shortcutParam) { return ShortcutState::Default; }

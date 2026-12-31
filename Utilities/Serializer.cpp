@@ -64,7 +64,7 @@ void Serializer::RemoveKeys(vector<string>& keysToRemove)
 	}
 }
 
-bool Serializer::LoadFrom(istream& file, uint32_t sizeLimit)
+bool Serializer::LoadFrom(istream& file)
 {
 	if(_saving) {
 		return false;
@@ -88,7 +88,7 @@ bool Serializer::LoadFrom(istream& file, uint32_t sizeLimit)
 		uint32_t compressedSize;
 		file.read((char*)&compressedSize, sizeof(compressedSize));
 
-		const uint32_t limit = sizeLimit ? sizeLimit : 10 * 1024 * 1024;
+		constexpr uint32_t limit = 10 * 1024 * 1024;
 		if(!file || decompressedSize >= limit || compressedSize >= limit) {
 			return false;
 		}
@@ -105,7 +105,7 @@ bool Serializer::LoadFrom(istream& file, uint32_t sizeLimit)
 	} else {
 		uint32_t pos = (uint32_t)file.tellg();
 		file.seekg(0, std::ios::end);
-		if(!file || file.tellg() < std::streampos(pos) || (sizeLimit && file.tellg() - std::streampos(pos) >= sizeLimit)) {
+		if(!file || file.tellg() < std::streampos(pos)) {
 			return false;
 		}
 		uint32_t stateSize = (uint32_t)file.tellg() - pos;

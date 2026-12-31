@@ -22,7 +22,6 @@ public:
 			case CpuType::Pce: return MemoryType::PceMemory;
 			case CpuType::Sms: return MemoryType::SmsMemory;
 			case CpuType::Gba: return MemoryType::GbaMemory;
-			case CpuType::I386: return MemoryType::Pc98Memory;
 			case CpuType::Ws: return MemoryType::WsMemory;
 			case CpuType::GenesisM68K: return MemoryType::GenesisM68KMemory;
 			case CpuType::GenesisZ80: return MemoryType::GenesisZ80Memory;
@@ -46,7 +45,6 @@ public:
 			case CpuType::Pce: return 4;
 			case CpuType::Sms: return 4;
 			case CpuType::Gba: return 8;
-			case CpuType::I386: return 8;
 			case CpuType::Ws: return 5;
 			case CpuType::GenesisM68K: return 6;
 			case CpuType::GenesisZ80: return 4;
@@ -176,14 +174,6 @@ public:
 			case MemoryType::GbaSpriteRam:
 			case MemoryType::GbaPaletteRam:
 				return CpuType::Gba;
-
-			case MemoryType::Pc98Memory:
-			case MemoryType::Pc98Port:
-			case MemoryType::Pc98VideoRam:
-			case MemoryType::Pc98Font:
-			case MemoryType::Pc98Palette:
-			case MemoryType::Pc98Bios:
-				return CpuType::I386;
 
 			case MemoryType::WsMemory:
 			case MemoryType::WsPrgRom:

@@ -152,11 +152,6 @@ namespace Mesen.Debugger.Utilities
 					_isGenesis = console == ConsoleType.Genesis;
 					//Load operation is done, allow notifications to be sent to windows
 					_loadingGame = false;
-					if(e.NotificationType == ConsoleNotificationType.GameLoaded && !EmuApi.GetRomInfo().SupportsDebugger) {
-						// Close the previous game's tools before they load a new workspace.
-						Dispatcher.UIThread.Post(CloseAllWindows);
-						return;
-					}
 					break;
 			}
 

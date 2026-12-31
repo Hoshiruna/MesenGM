@@ -1,75 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Resources>
 	<Forms>
-		<Form ID="StartupModeWindow">
-			<Control ID="prompt">Choose a startup mode</Control>
-			<Control ID="console">Game consoles</Control>
-			<Control ID="pc98">PC-98</Control>
-			<Control ID="hint">Restart MesenGM to change modes.</Control>
-		</Form>
-		<Form ID="Pc98DebuggerWindow">
-			<Control ID="wndTitle">Debugger - PC-98 (i386)</Control>
-			<Control ID="mnuFile">_File</Control>
-			<Control ID="mnuDebug">_Debug</Control>
-			<Control ID="mnuSearch">_Search</Control>
-			<Control ID="mnuOptions">_Settings</Control>
-			<Control ID="go">Go to</Control>
-			<Control ID="logging">Log instructions</Control>
-			<Control ID="status">CPU Status</Control>
-			<Control ID="watch">Watch</Control>
-			<Control ID="breakpoints">Breakpoints</Control>
-			<Control ID="cycles">cycles</Control>
-			<Control ID="hit">Breakpoint hit</Control>
-			<Control ID="bytes">Show byte code</Control>
-			<Control ID="breakOnOpen">Break on open</Control>
-			<Control ID="trace">Trace</Control>
-			<Control ID="execute">Execute</Control>
-			<Control ID="read">Read</Control>
-			<Control ID="write">Write</Control>
-			<Control ID="hex">Address (hex)</Control>
-			<Control ID="toggle">Toggle breakpoint</Control>
-			<Control ID="running">Running · refresh for a snapshot</Control>
-			<Control ID="paused">Paused</Control>
-			<Control ID="invalid">Invalid address</Control>
-			<Control ID="listing">Disassembly</Control>
-			<Control ID="unavailable">Cannot decode this address in the current code segment.</Control>
-		</Form>
-		<Form ID="Pc98ConfigView">
-			<Control ID="disks">Drives</Control>
-			<Control ID="browse">Browse…</Control>
-			<Control ID="startupDrives">PC-98 starts with these disks unless you open an image directly.</Control>
-			<Control ID="importDrives">Use currently mounted disks</Control>
-			<Control ID="start">Start PC-98</Control>
-			<Control ID="connect">Mount hard disk and restart…</Control>
-			<Control ID="replaceDisk">Replace current hard disk and restart…</Control>
-			<Control ID="disconnect">Disconnect hard disk and restart…</Control>
-			<Control ID="statusBar">Show status bar</Control>
-			<Control ID="hardware">PC-98 settings…</Control>
-			<Control ID="statusTip">○ Empty    ● Mounted    ◆ Disk activity    + Extended RAM    MHz follows emulation speed and is measured at unlimited speed</Control>
-			<Control ID="system">System</Control>
-			<Control ID="input">Input</Control>
-			<Control ID="model">Machine</Control>
-			<Control ID="multiplier">CPU multiplier</Control>
-			<Control ID="memory">Extended RAM (MB)</Control>
-			<Control ID="audio">Sound board</Control>
-			<Control ID="clock">Use a 1.9968 MHz base clock (default 2.4576 MHz)</Control>
-			<Control ID="protect">Write-protect floppy disks on insertion</Control>
-			<Control ID="midi">Enable MPU-98II MIDI output</Control>
-			<Control ID="readOnly">Read-only</Control>
-			<Control ID="separate">Separate changes</Control>
-			<Control ID="direct">Direct writes</Control>
-			<Control ID="empty">Empty</Control>
-			<Control ID="unavailable">Unavailable</Control>
-			<Control ID="overlay">Keep disk changes in the save folder (supports save states)</Control>
-			<Control ID="restart">Restart PC-98 after changing hardware or storage settings. With separate storage off, hard disks and writable floppies write directly to the image and disable save states. Existing separate changes stay in the save folder.</Control>
-			<Control ID="keyboard">Capture keyboard during emulation</Control>
-			<Control ID="keys">Pause to use keyboard shortcuts. F12 sends STOP, End sends HELP, Alt sends GRPH and Scroll Lock sends KANA.</Control>
-			<Control ID="mouse">Middle-click to toggle mouse capture</Control>
-			<Control ID="sensitivity">Mouse sensitivity</Control>
-			<Control ID="joystick">Joystick</Control>
-			<Control ID="insert">Insert</Control>
-			<Control ID="eject">Eject</Control>
-		</Form>
 		<Form ID="MainMenuView">
 			<Control ID="mnuFile">_File</Control>
 			<Control ID="mnuGame">_Game</Control>
@@ -1937,12 +1868,6 @@
 		<Message ID="GenesisViewerWaitingForFrame">Waiting for a completed frame…</Message>
 		<Message ID="GenesisTileViewerFrame">Frame {0} · VRAM {1} KiB · 8×{2} tiles</Message>
 		<Message ID="GenesisPaletteViewerFrame">Frame {0} · CRAM</Message>
-		<Message ID="StartupModeMismatch">Current mode: {0}. Restart MesenGM to choose the other mode.</Message>
-		<Message ID="Pc98FirmwareMissing">No PC-98 firmware files were found in this folder:&#xA;{0}&#xA;&#xA;MesenGM will emulate the BIOS. Some Japanese characters may not appear. Place your Japanese font file (font.rom or font.bmp) in this folder. You can also add your own bios.rom.</Message>
-		<Message ID="Pc98Restart">Restart the current PC-98? Any unsaved work will be lost.</Message>
-		<Message ID="Pc98StartFailed">Could not start the PC-98. Check the disk images and the hardware settings.</Message>
-		<Message ID="Pc98DiskFormat">{0} accepts these image formats: {1}.</Message>
-		<Message ID="Pc98DiskFailed">Could not change the disk in {0}. Check the image and its write protection.</Message>
 		<Message ID="LastSession">Last Session</Message>
 		<Message ID="AutoSave">Auto-save</Message>
 		<Message ID="SlotNumber">Slot #{0}</Message>
@@ -1982,7 +1907,6 @@ E
 		<Message ID="FirmwareFileWrongSize">The selected file does not match the required size ({0} bytes) and cannot be used.</Message>
 
 		<Message ID="MouseModeEnabled">Mouse enabled - pause to release cursor</Message>
-		<Message ID="Pc98MouseCaptured">Mouse captured. Middle-click again to release.</Message>
 
 		<Message ID="RightClickToClearBinding">Right-click to clear binding</Message>
 
@@ -3062,7 +2986,6 @@ E
 			<Value ID="GenesisM68K">68000</Value>
 			<Value ID="GenesisZ80">Z80</Value>
 			<Value ID="Vr4300">VR4300</Value>
-			<Value ID="I386">i386</Value>
 		</Enum>
 		
 		<Enum ID="MemoryType">
@@ -3171,12 +3094,6 @@ E
 			<Value ID="WsBootRom">Boot ROM</Value>
 			<Value ID="WsInternalEeprom">IEEPROM (Internal)</Value>
 			<Value ID="WsPort">I/O Port</Value>
-			<Value ID="Pc98Memory">PC-98 low memory</Value>
-			<Value ID="Pc98Port">I/O ports (last access)</Value>
-			<Value ID="Pc98VideoRam">Text and graphics memory</Value>
-			<Value ID="Pc98Font">Character ROM</Value>
-			<Value ID="Pc98Palette">Display palette</Value>
-			<Value ID="Pc98Bios">System BIOS</Value>
 
 			<Value ID="None">None</Value>
 		</Enum>

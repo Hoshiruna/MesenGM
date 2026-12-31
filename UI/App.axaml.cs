@@ -17,17 +17,9 @@ using System.Reflection;
 
 namespace Mesen
 {
-	public enum StartupMode
-	{
-		Console,
-		Pc98
-	}
-
 	public class App : Application
 	{
 		public static bool ShowConfigWindow { get; set; }
-		public static StartupMode Mode { get; private set; }
-		public static bool IsPc98Mode => Mode == StartupMode.Pc98;
 
 		public override void Initialize()
 		{
@@ -78,10 +70,14 @@ namespace Mesen
 
 					ConfigManager.Config.MigrateData();
 
-					if(Program.InitialMode is StartupMode mode) {
-						desktop.MainWindow = CreateMainWindow(mode);
-					} else {
-						desktop.MainWindow = CreateModeChooser(desktop);
+					try {
+						desktop.MainWindow = new MainWindow();
+					} catch {
+						//Something broke when trying to load the main window, the settings file might be invalid/broken, try to reset them
+						Configuration.BackupSettings(ConfigManager.ConfigFile);
+						ConfigManager.ResetSettings(false);
+						InitializeFonts();
+						desktop.MainWindow = new MainWindow();
 					}
 				}
 			}
@@ -93,47 +89,6 @@ namespace Mesen
 			ConfigManager.Config.InitializeFontDefaults();
 			ConfigManager.Config.Preferences.ApplyFontOptions();
 			ConfigManager.Config.Debug.Fonts.ApplyConfig();
-		}
-
-		private static StartupModeWindow CreateModeChooser(IClassicDesktopStyleApplicationLifetime desktop)
-		{
-			var chooser = new StartupModeWindow();
-			chooser.ModeSelected += selected => {
-				// Closing the chooser should only exit the app when no mode was selected.
-				desktop.MainWindow = null;
-				chooser.Close();
-
-				// Let the chooser finish processing the click before starting the emulator.
-				Dispatcher.UIThread.Post(() => ShowMainWindow(desktop, selected));
-			};
-			return chooser;
-		}
-
-		private static void ShowMainWindow(IClassicDesktopStyleApplicationLifetime desktop, StartupMode mode)
-		{
-			try {
-				desktop.MainWindow = CreateMainWindow(mode);
-				desktop.MainWindow.Show();
-			} catch {
-				// Give the global error dialog an owner if startup failed after the chooser closed.
-				desktop.MainWindow = CreateModeChooser(desktop);
-				desktop.MainWindow.Show();
-				throw;
-			}
-		}
-
-		private static MainWindow CreateMainWindow(StartupMode mode)
-		{
-			Mode = mode;
-			try {
-				return new MainWindow();
-			} catch {
-				// Retry with default settings in the same mode.
-				Configuration.BackupSettings(ConfigManager.ConfigFile);
-				ConfigManager.ResetSettings(false);
-				InitializeFonts();
-				return new MainWindow();
-			}
 		}
 	}
 }

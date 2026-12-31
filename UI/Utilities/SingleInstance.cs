@@ -23,7 +23,7 @@ namespace Mesen.Utilities
 
 		public bool FirstInstance => _firstInstance || !ConfigManager.Config.Preferences.SingleInstance;
 
-		// A second launch can arrive while the first window is still asking for a mode.
+		// Queue arguments from other launches until the main window is ready.
 		private readonly TaskCompletionSource<Action<string[]>> _argumentHandler = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
 		public void SetArgumentHandler(Action<string[]> handler) => _argumentHandler.SetResult(handler);

@@ -115,14 +115,6 @@ namespace Mesen.Interop
 				case MemoryType.GbaMemory:
 					return CpuType.Gba;
 
-				case MemoryType.Pc98Memory:
-				case MemoryType.Pc98Port:
-				case MemoryType.Pc98VideoRam:
-				case MemoryType.Pc98Font:
-				case MemoryType.Pc98Palette:
-				case MemoryType.Pc98Bios:
-					return CpuType.I386;
-
 				case MemoryType.WsMemory:
 				case MemoryType.WsPrgRom:
 				case MemoryType.WsWorkRam:
@@ -443,10 +435,6 @@ namespace Mesen.Interop
 			switch(memType) {
 				case MemoryType.NesSecondarySpriteRam:
 				case MemoryType.SpcDspRegisters:
-				case MemoryType.Pc98VideoRam:
-				case MemoryType.Pc98Font:
-				case MemoryType.Pc98Palette:
-				case MemoryType.Pc98Bios:
 					return false;
 			}
 
@@ -459,7 +447,6 @@ namespace Mesen.Interop
 				case MemoryType.PceAdpcmRam:
 				case MemoryType.SmsPort:
 				case MemoryType.WsPort:
-				case MemoryType.Pc98Port:
 					return false;
 
 				case MemoryType.GbaVideoRam:
@@ -579,12 +566,6 @@ namespace Mesen.Interop
 				MemoryType.GbaSpriteRam => "OAM",
 				MemoryType.GbaPaletteRam => "PAL",
 
-				MemoryType.Pc98Memory => "RAM",
-				MemoryType.Pc98Port => "PORT",
-				MemoryType.Pc98VideoRam => "VRAM",
-				MemoryType.Pc98Font => "FONT",
-				MemoryType.Pc98Palette => "PAL",
-				MemoryType.Pc98Bios => "BIOS",
 				MemoryType.WsMemory => "CPU",
 				MemoryType.WsPrgRom => "ROM",
 				MemoryType.WsWorkRam => "WRAM",
@@ -612,7 +593,6 @@ namespace Mesen.Interop
 		{
 			switch(memoryType) {
 				case MemoryType.SmsPort:
-				case MemoryType.Pc98Port:
 				case MemoryType.WsPort:
 				case MemoryType.WsCartEeprom:
 				case MemoryType.WsInternalEeprom:

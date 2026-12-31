@@ -76,9 +76,6 @@ namespace Mesen.Debugger.ViewModels
 			if(Selection.SelectedItems.Count != 1 || Selection.SelectedItem is not BreakpointViewModel vm || !vm.Breakpoint.SupportsExec) {
 				return null;
 			}
-			if(vm.Breakpoint.MemoryType == MemoryType.Pc98Memory) {
-				return unchecked((int)vm.Breakpoint.StartAddress);
-			}
 			int address = vm.Breakpoint.GetRelativeAddress();
 			return address >= 0 ? address : null;
 		}
@@ -88,15 +85,6 @@ namespace Mesen.Debugger.ViewModels
 			if(GetSelectedAddress() is int address) {
 				_scrollToAddress?.Invoke(address);
 			}
-		}
-
-		private bool CanViewSelectionInMemory()
-		{
-			if(Selection.SelectedItems.Count != 1 || Selection.SelectedItem is not BreakpointViewModel vm) {
-				return false;
-			}
-			Breakpoint bp = vm.Breakpoint;
-			return bp.MemoryType != MemoryType.Pc98Memory || bp.StartAddress < DebugApi.GetMemorySize(bp.MemoryType);
 		}
 
 		private void ViewSelectionInMemory()
@@ -117,7 +105,7 @@ namespace Mesen.Debugger.ViewModels
 			var viewMemory = new ContextMenuAction {
 				ActionType = ActionType.ViewInMemoryViewer,
 				Shortcut = () => ConfigManager.Config.Debug.Shortcuts.Get(DebuggerShortcut.BreakpointList_ViewInMemoryViewer),
-				IsEnabled = CanViewSelectionInMemory,
+				IsEnabled = () => Selection.SelectedItems.Count == 1,
 				OnClick = ViewSelectionInMemory
 			};
 
